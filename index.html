@@ -1,67 +1,169 @@
 <!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Growfolio — Portfolio Intelligence</title>
-  <link rel="stylesheet" href="style.css">
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<html lang="en">
+
+<head>
+
+  <meta charset="utf-8">
+
+  <meta
+    name="viewport"
+    content="width=device-width,initial-scale=1">
+
+  <title>
+    Growfolio — Portfolio Intelligence
+  </title>
+
+  <link
+    rel="stylesheet"
+    href="style.css">
+
+  <script
+    src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2">
+  </script>
+
+  <script
+    src="https://cdn.jsdelivr.net/npm/chart.js@4">
+  </script>
+
+  <script
+    src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js">
+  </script>
+
 </head>
+
 
 <body>
 
+
 <header>
-  <a class="brand" href="#" data-view="overview">
-    <span class="brandMark">G</span>
-    <span class="brandText">GROW<span>FOLIO</span></span>
+
+  <a
+    class="brand"
+    href="#"
+    data-view="overview">
+
+    <span class="brandMark">
+      G
+    </span>
+
+    <span class="brandText">
+      GROW<span>FOLIO</span>
+    </span>
+
   </a>
 
+
   <nav>
-    <button data-view="overview">Overview</button>
-    <button data-view="holdings">Holdings</button>
-    <button data-view="methodology">Methodology</button>
+
+    <button data-view="overview">
+      Overview
+    </button>
+
+    <button data-view="holdings">
+      Holdings
+    </button>
+
+    <button data-view="methodology">
+      Methodology
+    </button>
+
   </nav>
 
+
   <div class="headerActions">
-    <button id="theme">◐</button>
-    <button id="authBtn">Login</button>
+
+    <button
+      id="theme"
+      aria-label="Toggle theme">
+      ◐
+    </button>
+
+    <button id="authBtn">
+      Login
+    </button>
+
   </div>
+
 </header>
+
 
 <main>
 
-<!-- LOGIN -->
-<section id="auth" class="panel auth hidden">
-  <div class="eyebrow">SECURE ACCESS</div>
 
-  <h1>Welcome to Growfolio</h1>
+<!-- AUTH -->
 
-  <p>Secure Indian equity portfolio analytics.</p>
+<section
+  id="auth"
+  class="panel auth hidden">
 
-  <input id="email" type="email" placeholder="Email">
-  <input id="password" type="password" placeholder="Password">
-  <input id="name" placeholder="Full name (signup)">
-
-  <div class="row authActions">
-    <button class="primary" id="login">Login</button>
-    <button id="signup">Sign up</button>
-    <button id="reset">Reset password</button>
+  <div class="eyebrow">
+    SECURE ACCESS
   </div>
 
+  <h1>
+    Welcome to Growfolio
+  </h1>
+
+  <p>
+    Secure Indian equity
+    portfolio analytics.
+  </p>
+
+  <input
+    id="email"
+    type="email"
+    placeholder="Email">
+
+  <input
+    id="password"
+    type="password"
+    placeholder="Password">
+
+  <input
+    id="name"
+    placeholder="Full name (signup)">
+
+
+  <div class="row authActions">
+
+    <button
+      class="primary"
+      id="login">
+      Login
+    </button>
+
+    <button id="signup">
+      Sign up
+    </button>
+
+    <button id="reset">
+      Reset password
+    </button>
+
+  </div>
+
+
   <p id="authMsg"></p>
+
 </section>
 
 
+
 <!-- OVERVIEW -->
-<section id="overview" class="view">
+
+<section
+  id="overview"
+  class="view">
+
 
   <div class="overviewIntro">
 
     <div>
-      <small>PORTFOLIO INTELLIGENCE</small>
+
+      <small>
+        PORTFOLIO INTELLIGENCE
+      </small>
 
       <h1>
         Your portfolio,<br>
@@ -69,59 +171,90 @@
       </h1>
 
       <p>
-        Verified market data, deterministic analytics and AI
-        explanations grounded in your holdings.
+        Verified market data,
+        deterministic analytics and
+        AI explanations grounded in
+        your holdings.
       </p>
+
     </div>
 
+
     <div class="overviewActions">
-      <button class="primary" data-view="holdings">
+
+      <button
+        class="primary"
+        data-view="holdings">
         Manage Holdings
       </button>
 
-      <a class="button secondaryButton"
-         href="Growfolio_Portfolio_Template.xlsx">
+      <a
+        class="button secondaryButton"
+        href="Growfolio_Portfolio_Template.xlsx">
         Excel Template
       </a>
+
     </div>
 
   </div>
 
 
-  <!-- PORTFOLIO NUMBERS -->
-  <div id="kpis" class="kpis"></div>
+  <div
+    id="kpis"
+    class="kpis">
+  </div>
 
 
   <div class="overviewGrid">
 
+
     <div class="panel allocationPanel">
 
       <div class="panelTitle">
+
         <div>
-          <small>ALLOCATION</small>
-          <h2>Portfolio Allocation</h2>
+
+          <small>
+            ALLOCATION
+          </small>
+
+          <h2>
+            Portfolio Allocation
+          </h2>
+
         </div>
 
         <span class="statusDot">
           Market value weights
         </span>
+
       </div>
+
 
       <div class="chartBox">
 
-        <canvas id="allocation"></canvas>
+        <canvas
+          id="allocation">
+        </canvas>
 
-        <div id="emptyAllocation"
-             class="emptyState hidden">
 
-          <b>No portfolio yet</b>
+        <div
+          id="emptyAllocation"
+          class="emptyState hidden">
+
+          <b>
+            No portfolio yet
+          </b>
 
           <span>
-            Add a holding or import your Excel portfolio to begin.
+            Add a holding or
+            import your Excel
+            portfolio to begin.
           </span>
 
-          <button class="primary"
-                  data-view="holdings">
+          <button
+            class="primary"
+            data-view="holdings">
             Add holdings
           </button>
 
@@ -132,16 +265,22 @@
     </div>
 
 
-    <!-- AI -->
+
     <div class="panel intelligencePanel">
 
-      <small>GROWFOLIO AI</small>
+      <small>
+        GROWFOLIO AI
+      </small>
 
-      <h2>Ask your portfolio</h2>
+      <h2>
+        Ask your portfolio
+      </h2>
 
       <p class="muted">
-        Ask about concentration, losses, risk, allocation or
-        any holding already in your portfolio.
+        Ask about concentration,
+        losses, risk, allocation or
+        any holding already in your
+        portfolio.
       </p>
 
       <textarea
@@ -149,12 +288,17 @@
         placeholder="Why is my portfolio risky? Which holding has the largest loss?">
       </textarea>
 
-      <button class="primary" id="askAi">
+      <button
+        class="primary"
+        id="askAi">
         Analyze Portfolio
       </button>
 
-      <div id="aiAnswer" class="answer">
-        AI analysis loads only when requested.
+      <div
+        id="aiAnswer"
+        class="answer">
+        AI analysis loads only
+        when requested.
       </div>
 
     </div>
@@ -162,14 +306,21 @@
   </div>
 
 
-  <!-- PORTFOLIO ON FIRST PAGE -->
+
   <div class="panel overviewHoldings">
 
     <div class="panelTitle">
 
       <div>
-        <small>YOUR PORTFOLIO</small>
-        <h2>Holdings snapshot</h2>
+
+        <small>
+          YOUR PORTFOLIO
+        </small>
+
+        <h2>
+          Holdings snapshot
+        </h2>
+
       </div>
 
       <button data-view="holdings">
@@ -178,8 +329,10 @@
 
     </div>
 
-    <div id="overviewRows"
-         class="snapshotRows">
+
+    <div
+      id="overviewRows"
+      class="snapshotRows">
     </div>
 
   </div>
@@ -187,20 +340,35 @@
 </section>
 
 
+
 <!-- HOLDINGS -->
-<section id="holdings"
-         class="view hidden">
+
+<section
+  id="holdings"
+  class="view hidden">
+
 
   <div class="sectionHead">
 
     <div>
-      <small>PORTFOLIO</small>
-      <h1>Holdings</h1>
+
+      <small>
+        PORTFOLIO
+      </small>
+
+      <h1>
+        Holdings
+      </h1>
 
       <p class="muted">
-        Add manually or import the three-column Growfolio Excel template.
+        Add manually or import your
+        Growfolio Excel portfolio.
+        BSE Code is optional but
+        improves company identification.
       </p>
+
     </div>
+
 
     <div class="headButtons">
 
@@ -210,8 +378,9 @@
         accept=".xlsx,.xls"
         hidden>
 
-      <button class="primary"
-              id="importBtn">
+      <button
+        class="primary"
+        id="importBtn">
         ↑ Import Excel
       </button>
 
@@ -224,15 +393,26 @@
   </div>
 
 
-  <!-- EXCEL IMPORT -->
-  <div id="importPanel"
-       class="panel importPanel hidden">
+
+  <!-- IMPORT -->
+
+  <div
+    id="importPanel"
+    class="panel importPanel hidden">
+
 
     <div class="panelTitle">
 
       <div>
-        <small>EXCEL IMPORT</small>
-        <h2>Import preview</h2>
+
+        <small>
+          EXCEL IMPORT
+        </small>
+
+        <h2>
+          Import preview
+        </h2>
+
       </div>
 
       <button id="cancelImport">
@@ -241,44 +421,78 @@
 
     </div>
 
+
     <p class="muted">
-      Required columns: Company Name, Quantity,
-      Average Buy Price. Invalid rows are not imported.
+      Required: Company Name,
+      Quantity and Average Buy Price.
+      BSE Code is optional and improves
+      company identification.
+      Invalid rows are not imported.
     </p>
 
-    <div id="importSummary"
-         class="importSummary">
+
+    <div
+      id="importSummary"
+      class="importSummary">
     </div>
+
 
     <div class="tableWrap compact">
 
       <table>
 
         <thead>
+
           <tr>
-            <th>Row</th>
-            <th>Company</th>
-            <th>Quantity</th>
-            <th>Avg Buy</th>
-            <th>Status</th>
+
+            <th>
+              Row
+            </th>
+
+            <th>
+              Company
+            </th>
+
+            <th>
+              BSE Code
+            </th>
+
+            <th>
+              Quantity
+            </th>
+
+            <th>
+              Avg Buy
+            </th>
+
+            <th>
+              Status
+            </th>
+
           </tr>
+
         </thead>
 
-        <tbody id="importRows"></tbody>
+
+        <tbody id="importRows">
+        </tbody>
 
       </table>
 
     </div>
 
+
     <div class="importActions">
 
-      <button class="primary"
-              id="confirmImport">
+      <button
+        class="primary"
+        id="confirmImport">
         Confirm Import
       </button>
 
-      <span id="importProgress"
-            class="muted">
+      <span
+        id="importProgress"
+        class="muted">
       </span>
 
     </div>
@@ -286,28 +500,44 @@
   </div>
 
 
+
   <!-- MANUAL ENTRY -->
+
   <div class="panel addPanel">
+
 
     <div class="panelTitle">
 
       <div>
-        <small>MANUAL ENTRY</small>
-        <h2>Add holding</h2>
+
+        <small>
+          MANUAL ENTRY
+        </small>
+
+        <h2>
+          Add holding
+        </h2>
+
       </div>
 
       <span class="statusDot">
-        3 fields only
+        BSE code optional
       </span>
 
     </div>
 
 
-    <div class="form3">
+    <div class="form4">
 
       <input
         id="company"
-        placeholder="Company Name e.g. TCS">
+        placeholder="Company Name e.g. Reliance Industries">
+
+      <input
+        id="bseCode"
+        inputmode="numeric"
+        maxlength="6"
+        placeholder="BSE Code (optional)">
 
       <input
         id="qty"
@@ -325,23 +555,31 @@
 
     </div>
 
-    <button class="primary"
-            id="resolve">
+
+    <button
+      class="primary"
+      id="resolve">
       Identify & Preview
     </button>
 
-    <div id="preview"></div>
+
+    <div id="preview">
+    </div>
 
   </div>
 
 
+
   <!-- HOLDINGS TABLE -->
+
   <div class="panel tableWrap holdingsTable">
 
     <table>
 
       <thead>
+
         <tr>
+
           <th>Company</th>
           <th>Qty</th>
           <th>Avg Buy</th>
@@ -354,10 +592,13 @@
           <th>Drawdown</th>
           <th>Status</th>
           <th></th>
+
         </tr>
+
       </thead>
 
-      <tbody id="holdingRows"></tbody>
+      <tbody id="holdingRows">
+      </tbody>
 
     </table>
 
@@ -366,15 +607,21 @@
 </section>
 
 
+
 <!-- METHODOLOGY -->
-<section id="methodology"
-         class="view hidden methodology">
+
+<section
+  id="methodology"
+  class="view hidden methodology">
+
 
   <div class="methodHero">
 
     <div>
 
-      <small>TRANSPARENT BY DESIGN</small>
+      <small>
+        TRANSPARENT BY DESIGN
+      </small>
 
       <h1>
         Know exactly how<br>
@@ -382,9 +629,12 @@
       </h1>
 
       <p>
-        Financial facts come from structured sources.
-        Portfolio mathematics is deterministic.
-        AI explains the result—it does not invent it.
+        Financial facts come from
+        structured sources.
+        Portfolio mathematics is
+        deterministic.
+        AI explains the result—it
+        does not invent it.
       </p>
 
     </div>
@@ -392,70 +642,95 @@
 
     <div class="trustCard">
 
-      <span>DATA PRINCIPLE</span>
+      <span>
+        DATA PRINCIPLE
+      </span>
 
       <strong>
-        No data is better than incorrect data.
+        No data is better than
+        incorrect data.
       </strong>
 
       <p>
-        Unavailable values stay unavailable.
-        Missing information is never silently converted to zero.
+        Unavailable values stay
+        unavailable.
+        Missing information is never
+        silently converted to zero.
       </p>
 
     </div>
 
   </div>
+
 
 
   <div class="methodStats">
 
     <div>
       <b>01</b>
-      <span>Verified inputs</span>
+      <span>
+        Verified inputs
+      </span>
     </div>
 
     <div>
       <b>02</b>
-      <span>Deterministic math</span>
+      <span>
+        Deterministic math
+      </span>
     </div>
 
     <div>
       <b>03</b>
-      <span>Transparent risk</span>
+      <span>
+        Transparent risk
+      </span>
     </div>
 
     <div>
       <b>04</b>
-      <span>Grounded AI</span>
+      <span>
+        Grounded AI
+      </span>
     </div>
 
   </div>
 
 
+
   <div class="methodGrid">
 
 
-    <article class="methodCard accent">
+    <article class="methodCard">
 
-      <span class="methodIcon">₹</span>
+      <span class="methodIcon">
+        ₹
+      </span>
 
-      <small>PORTFOLIO VALUE</small>
+      <small>
+        PORTFOLIO VALUE
+      </small>
 
-      <h2>Position mathematics</h2>
+      <h2>
+        Position mathematics
+      </h2>
 
       <p>
-        <b>Invested Amount</b><br>
+        <b>Invested Amount</b>
+        <br>
         Quantity × Average Buy Price
       </p>
 
       <p>
-        <b>Market Value</b><br>
-        Quantity × latest available verified price
+        <b>Market Value</b>
+        <br>
+        Quantity × latest available
+        verified price
       </p>
 
       <p>
-        <b>P&amp;L %</b><br>
+        <b>P&amp;L %</b>
+        <br>
         (Current Price − Average Buy Price)
         ÷ Average Buy Price × 100
       </p>
@@ -463,127 +738,212 @@
     </article>
 
 
+
     <article class="methodCard">
 
-      <span class="methodIcon">σ</span>
+      <span class="methodIcon">
+        σ
+      </span>
 
-      <small>MARKET RISK</small>
+      <small>
+        MARKET RISK
+      </small>
 
-      <h2>Volatility</h2>
+      <h2>
+        Volatility
+      </h2>
 
       <p>
-        Daily returns use P(t) ÷ P(t−1) − 1.
-        Annualized volatility uses the sample standard
-        deviation of daily returns × √252.
+        Daily returns use
+        P(t) ÷ P(t−1) − 1.
+        Annualized volatility uses
+        sample standard deviation
+        of daily returns × √252.
       </p>
 
       <div class="methodNote">
-        Volatility and beta are different measures
-        and are never substituted for one another.
+        Volatility and beta are
+        different measures and are
+        never substituted for one
+        another.
       </div>
 
     </article>
 
 
+
     <article class="methodCard">
 
-      <span class="methodIcon">β</span>
+      <span class="methodIcon">
+        β
+      </span>
 
-      <small>BENCHMARK RISK</small>
+      <small>
+        BENCHMARK RISK
+      </small>
 
-      <h2>Beta vs NIFTY 50</h2>
+      <h2>
+        Beta vs NIFTY 50
+      </h2>
 
       <p>
-        Beta = Covariance(stock returns, NIFTY returns)
-        ÷ Variance(NIFTY returns).
+        Beta =
+        Covariance(stock returns,
+        NIFTY returns)
+        ÷
+        Variance(NIFTY returns).
       </p>
 
       <div class="methodNote">
-        Observations are aligned by trading date.
-        Insufficient overlap means beta is unavailable—not zero.
+        Observations are aligned by
+        trading date.
+        Insufficient overlap means
+        beta is unavailable—not zero.
       </div>
 
     </article>
 
 
+
     <article class="methodCard">
 
-      <span class="methodIcon">↘</span>
+      <span class="methodIcon">
+        ↘
+      </span>
 
-      <small>DOWNSIDE</small>
+      <small>
+        DOWNSIDE
+      </small>
 
-      <h2>Maximum Drawdown</h2>
+      <h2>
+        Maximum Drawdown
+      </h2>
 
       <p>
-        Growfolio tracks the running price peak and
-        calculates each subsequent decline from that peak.
-        Maximum drawdown is the worst observed decline.
+        Growfolio tracks the running
+        price peak and calculates each
+        subsequent decline from that
+        peak.
+        Maximum drawdown is the worst
+        observed decline.
       </p>
 
     </article>
+
 
 
     <article class="methodCard wide">
 
-      <span class="methodIcon">◎</span>
+      <span class="methodIcon">
+        ◎
+      </span>
 
-      <small>DATA QUALITY</small>
+      <small>
+        DATA QUALITY
+      </small>
 
-      <h2>Source hierarchy & provenance</h2>
+      <h2>
+        Source hierarchy &
+        provenance
+      </h2>
+
 
       <div class="sourceFlow">
 
-        <span>Cache</span>
+        <span>
+          Cache
+        </span>
+
         <i>→</i>
 
-        <span>Free structured source</span>
+        <span>
+          Free structured source
+        </span>
+
         <i>→</i>
 
-        <span>Fallback research</span>
+        <span>
+          Fallback research
+        </span>
+
         <i>→</i>
 
-        <span>Data unavailable</span>
+        <span>
+          Data unavailable
+        </span>
 
       </div>
 
+
       <p>
-        Important financial fields should retain source,
-        retrieval time, retrieval method and status.
-        Delayed or latest-available data is never labelled
-        “Live” unless it genuinely is live.
+        Important financial fields
+        should retain source,
+        retrieval time,
+        retrieval method and status.
+        Delayed or latest-available
+        data is never labelled
+        “Live” unless it genuinely
+        is live.
       </p>
 
     </article>
 
 
+
     <article class="methodCard wide aiMethod">
 
-      <span class="methodIcon">✦</span>
+      <span class="methodIcon">
+        ✦
+      </span>
 
-      <small>AI BOUNDARY</small>
+      <small>
+        AI BOUNDARY
+      </small>
 
-      <h2>What Gemini may—and may not—do</h2>
+      <h2>
+        What Gemini may—and
+        may not—do
+      </h2>
+
 
       <div class="doDont">
 
         <div>
-          <b>AI MAY</b>
+
+          <b>
+            AI MAY
+          </b>
 
           <p>
-            Explain risk, summarize the portfolio,
-            interpret concentration, compare supplied
-            holding data and answer portfolio questions.
+            Explain risk,
+            summarize the portfolio,
+            interpret concentration,
+            compare supplied holding
+            data and answer portfolio
+            questions.
           </p>
+
         </div>
 
+
         <div>
-          <b>AI MAY NOT</b>
+
+          <b>
+            AI MAY NOT
+          </b>
 
           <p>
-            Invent prices, fundamentals, returns,
-            beta, volatility, drawdown, P&amp;L or
-            override deterministic Growfolio calculations.
+            Invent prices,
+            fundamentals,
+            returns,
+            beta,
+            volatility,
+            drawdown,
+            P&amp;L or override
+            deterministic Growfolio
+            calculations.
           </p>
+
         </div>
 
       </div>
@@ -593,31 +953,50 @@
   </div>
 
 
+
   <div class="methodFooter">
 
     <div>
-      <small>RESEARCH, NOT ADVICE</small>
-      <h2>Built for informed decisions.</h2>
+
+      <small>
+        RESEARCH, NOT ADVICE
+      </small>
+
+      <h2>
+        Built for informed decisions.
+      </h2>
+
     </div>
 
+
     <p>
-      Growfolio provides portfolio analytics and research
-      tools for educational and informational purposes.
-      It does not provide personalized investment advice
-      or guarantee future returns.
+      Growfolio provides portfolio
+      analytics and research tools
+      for educational and
+      informational purposes.
+      It does not provide personalized
+      investment advice or guarantee
+      future returns.
     </p>
 
   </div>
 
 </section>
 
+
 </main>
 
-<div id="toast"></div>
 
-<script type="module"
-        src="app.js">
+<div id="toast">
+</div>
+
+
+<script
+  type="module"
+  src="app.js">
 </script>
 
+
 </body>
+
 </html>
