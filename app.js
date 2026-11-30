@@ -1072,7 +1072,7 @@ async function readExcel(e) {
 
 
   const allowed =
-    /\.(xlsx|xls)$/i
+    /\.(xlsx|csv|xls)$/i
       .test(file.name);
 
 
