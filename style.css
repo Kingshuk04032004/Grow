@@ -1466,11 +1466,19 @@ textarea {
 
 
 @media(max-width:600px) {
+  .form3 {
+  display:grid;
+  grid-template-columns:
+    2fr 1fr 1fr;
+  gap:10px;
+}
 
-  .form4 {
-    grid-template-columns:
-      1fr;
+@media(max-width:900px) {
+  .form3 {
+    grid-template-columns:1fr;
   }
+}
+
 
 }
 
