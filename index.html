@@ -75,7 +75,7 @@
 
     <button
       id="theme"
-      aria-label="Toggle theme">
+      aria-label="Toggle dark mode">
       ◐
     </button>
 
@@ -91,7 +91,7 @@
 <main>
 
 
-<!-- AUTH -->
+<!-- AUTHENTICATION -->
 
 <section
   id="auth"
@@ -110,15 +110,18 @@
     portfolio analytics.
   </p>
 
+
   <input
     id="email"
     type="email"
     placeholder="Email">
 
+
   <input
     id="password"
     type="password"
     placeholder="Password">
+
 
   <input
     id="name"
@@ -154,7 +157,7 @@
 
 <section
   id="overview"
-  class="view">
+  class="view hidden">
 
 
   <div class="overviewIntro">
@@ -166,15 +169,19 @@
       </small>
 
       <h1>
-        Your portfolio,<br>
-        <em>clearly understood.</em>
+        Your portfolio,
+        <br>
+        <em>
+          clearly understood.
+        </em>
       </h1>
 
       <p>
-        Verified market data,
-        deterministic analytics and
-        AI explanations grounded in
-        your holdings.
+        Minimum input.
+        Verified market data.
+        Deterministic analytics.
+        AI explanations grounded
+        in your actual portfolio.
       </p>
 
     </div>
@@ -199,10 +206,12 @@
   </div>
 
 
+
   <div
     id="kpis"
     class="kpis">
   </div>
+
 
 
   <div class="overviewGrid">
@@ -223,6 +232,7 @@
           </h2>
 
         </div>
+
 
         <span class="statusDot">
           Market value weights
@@ -248,14 +258,14 @@
 
           <span>
             Add a holding or
-            import your Excel
-            portfolio to begin.
+            import your portfolio
+            to begin.
           </span>
 
           <button
             class="primary"
             data-view="holdings">
-            Add holdings
+            Add Holdings
           </button>
 
         </div>
@@ -278,21 +288,24 @@
 
       <p class="muted">
         Ask about concentration,
-        losses, risk, allocation or
-        any holding already in your
-        portfolio.
+        profits, losses, allocation,
+        beta, volatility or any
+        holding in your portfolio.
       </p>
+
 
       <textarea
         id="aiPrompt"
-        placeholder="Why is my portfolio risky? Which holding has the largest loss?">
+        placeholder="Example: Which holding contributes most to my portfolio risk?">
       </textarea>
+
 
       <button
         class="primary"
         id="askAi">
         Analyze Portfolio
       </button>
+
 
       <div
         id="aiAnswer"
@@ -318,10 +331,11 @@
         </small>
 
         <h2>
-          Holdings snapshot
+          Holdings Snapshot
         </h2>
 
       </div>
+
 
       <button data-view="holdings">
         View all holdings →
@@ -361,10 +375,12 @@
       </h1>
 
       <p class="muted">
-        Add manually or import your
-        Growfolio Excel portfolio.
-        BSE Code is optional but
-        improves company identification.
+        Growfolio only needs
+        Company Name, Quantity
+        and Average Buy Price.
+        NSE is preferred automatically
+        when the company is listed
+        on both NSE and BSE.
       </p>
 
     </div>
@@ -378,11 +394,13 @@
         accept=".xlsx,.xls,.csv"
         hidden>
 
+
       <button
         class="primary"
         id="importBtn">
-        ↑ Import Excel
+        ↑ Import Excel / CSV
       </button>
+
 
       <button id="exportBtn">
         ↓ Export Excel
@@ -394,7 +412,7 @@
 
 
 
-  <!-- IMPORT -->
+  <!-- IMPORT PREVIEW -->
 
   <div
     id="importPanel"
@@ -406,14 +424,15 @@
       <div>
 
         <small>
-          EXCEL IMPORT
+          PORTFOLIO IMPORT
         </small>
 
         <h2>
-          Import preview
+          Import Preview
         </h2>
 
       </div>
+
 
       <button id="cancelImport">
         Cancel
@@ -423,11 +442,12 @@
 
 
     <p class="muted">
-      Required: Company Name,
-      Quantity and Average Buy Price.
-      BSE Code is optional and improves
-      company identification.
-      Invalid rows are not imported.
+      Required columns:
+      Company Name,
+      Quantity and
+      Average Buy Price.
+      Growfolio identifies
+      the listed company automatically.
     </p>
 
 
@@ -451,10 +471,6 @@
 
             <th>
               Company
-            </th>
-
-            <th>
-              BSE Code
             </th>
 
             <th>
@@ -501,7 +517,7 @@
 
 
 
-  <!-- MANUAL ENTRY -->
+  <!-- MANUAL HOLDING -->
 
   <div class="panel addPanel">
 
@@ -515,29 +531,26 @@
         </small>
 
         <h2>
-          Add holding
+          Add Holding
         </h2>
 
       </div>
 
+
       <span class="statusDot">
-        BSE code optional
+        Only 3 fields required
       </span>
 
     </div>
 
 
-    <div class="form4">
+
+    <div class="form3">
 
       <input
         id="company"
         placeholder="Company Name e.g. Reliance Industries">
 
-      <input
-        id="bseCode"
-        inputmode="numeric"
-        maxlength="6"
-        placeholder="BSE Code (optional)">
 
       <input
         id="qty"
@@ -545,6 +558,7 @@
         min="0"
         step="any"
         placeholder="Quantity">
+
 
       <input
         id="avg"
@@ -572,7 +586,8 @@
 
   <!-- HOLDINGS TABLE -->
 
-  <div class="panel tableWrap holdingsTable">
+  <div
+    class="panel tableWrap holdingsTable">
 
     <table>
 
@@ -580,22 +595,57 @@
 
         <tr>
 
-          <th>Company</th>
-          <th>Qty</th>
-          <th>Avg Buy</th>
-          <th>Current</th>
-          <th>Value</th>
-          <th>P&L</th>
-          <th>P&L %</th>
-          <th>Beta</th>
-          <th>Volatility</th>
-          <th>Drawdown</th>
-          <th>Status</th>
-          <th></th>
+          <th>
+            Company
+          </th>
+
+          <th>
+            Qty
+          </th>
+
+          <th>
+            Avg Buy
+          </th>
+
+          <th>
+            Current
+          </th>
+
+          <th>
+            Value
+          </th>
+
+          <th>
+            P&amp;L
+          </th>
+
+          <th>
+            P&amp;L %
+          </th>
+
+          <th>
+            Beta
+          </th>
+
+          <th>
+            Volatility
+          </th>
+
+          <th>
+            Drawdown
+          </th>
+
+          <th>
+            Status
+          </th>
+
+          <th>
+          </th>
 
         </tr>
 
       </thead>
+
 
       <tbody id="holdingRows">
       </tbody>
@@ -617,6 +667,7 @@
 
   <div class="methodHero">
 
+
     <div>
 
       <small>
@@ -624,8 +675,11 @@
       </small>
 
       <h1>
-        Know exactly how<br>
-        <em>Growfolio thinks.</em>
+        Know exactly how
+        <br>
+        <em>
+          Growfolio thinks.
+        </em>
       </h1>
 
       <p>
@@ -633,11 +687,12 @@
         structured sources.
         Portfolio mathematics is
         deterministic.
-        AI explains the result—it
-        does not invent it.
+        AI explains the results —
+        it does not invent them.
       </p>
 
     </div>
+
 
 
     <div class="trustCard">
@@ -647,15 +702,16 @@
       </span>
 
       <strong>
-        No data is better than
-        incorrect data.
+        No data is better
+        than incorrect data.
       </strong>
 
       <p>
         Unavailable values stay
         unavailable.
-        Missing information is never
-        silently converted to zero.
+        Missing information is
+        never silently converted
+        to zero.
       </p>
 
     </div>
@@ -669,21 +725,21 @@
     <div>
       <b>01</b>
       <span>
-        Verified inputs
+        Verified Inputs
       </span>
     </div>
 
     <div>
       <b>02</b>
       <span>
-        Deterministic math
+        Deterministic Math
       </span>
     </div>
 
     <div>
       <b>03</b>
       <span>
-        Transparent risk
+        Transparent Risk
       </span>
     </div>
 
@@ -712,27 +768,47 @@
       </small>
 
       <h2>
-        Position mathematics
+        Position Mathematics
       </h2>
 
-      <p>
-        <b>Invested Amount</b>
-        <br>
-        Quantity × Average Buy Price
-      </p>
 
       <p>
-        <b>Market Value</b>
+        <b>
+          Invested Amount
+        </b>
+
         <br>
-        Quantity × latest available
+
+        Quantity ×
+        Average Buy Price
+      </p>
+
+
+      <p>
+        <b>
+          Market Value
+        </b>
+
+        <br>
+
+        Quantity ×
+        latest available
         verified price
       </p>
 
+
       <p>
-        <b>P&amp;L %</b>
+        <b>
+          P&amp;L %
+        </b>
+
         <br>
-        (Current Price − Average Buy Price)
-        ÷ Average Buy Price × 100
+
+        (Current Price −
+        Average Buy Price)
+        ÷
+        Average Buy Price
+        × 100
       </p>
 
     </article>
@@ -750,22 +826,27 @@
       </small>
 
       <h2>
-        Volatility
+        Annualized Volatility
       </h2>
 
+
       <p>
-        Daily returns use
+        Daily return =
         P(t) ÷ P(t−1) − 1.
-        Annualized volatility uses
+      </p>
+
+
+      <p>
+        Annualized volatility =
         sample standard deviation
         of daily returns × √252.
       </p>
 
+
       <div class="methodNote">
-        Volatility and beta are
-        different measures and are
-        never substituted for one
-        another.
+        Volatility is not beta.
+        Growfolio never substitutes
+        one measure for the other.
       </div>
 
     </article>
@@ -786,6 +867,7 @@
         Beta vs NIFTY 50
       </h2>
 
+
       <p>
         Beta =
         Covariance(stock returns,
@@ -794,11 +876,12 @@
         Variance(NIFTY returns).
       </p>
 
+
       <div class="methodNote">
-        Observations are aligned by
-        trading date.
-        Insufficient overlap means
-        beta is unavailable—not zero.
+        Stock and NIFTY observations
+        must be aligned by trading date.
+        Insufficient history means
+        beta is unavailable — not zero.
       </div>
 
     </article>
@@ -819,13 +902,24 @@
         Maximum Drawdown
       </h2>
 
+
       <p>
         Growfolio tracks the running
-        price peak and calculates each
-        subsequent decline from that
-        peak.
-        Maximum drawdown is the worst
-        observed decline.
+        historical price peak.
+      </p>
+
+
+      <p>
+        Drawdown =
+        Current Price ÷
+        Running Peak − 1.
+      </p>
+
+
+      <p>
+        Maximum Drawdown is the
+        worst observed historical
+        decline.
       </p>
 
     </article>
@@ -843,8 +937,8 @@
       </small>
 
       <h2>
-        Source hierarchy &
-        provenance
+        Source Hierarchy
+        &amp; Provenance
       </h2>
 
 
@@ -854,22 +948,28 @@
           Cache
         </span>
 
-        <i>→</i>
+        <i>
+          →
+        </i>
 
         <span>
-          Free structured source
+          Free Structured Source
         </span>
 
-        <i>→</i>
+        <i>
+          →
+        </i>
 
         <span>
-          Fallback research
+          Fallback Research
         </span>
 
-        <i>→</i>
+        <i>
+          →
+        </i>
 
         <span>
-          Data unavailable
+          Data Unavailable
         </span>
 
       </div>
@@ -877,12 +977,17 @@
 
       <p>
         Important financial fields
-        should retain source,
+        should retain their source,
         retrieval time,
-        retrieval method and status.
-        Delayed or latest-available
-        data is never labelled
-        “Live” unless it genuinely
+        retrieval method and
+        data-quality status.
+      </p>
+
+
+      <p>
+        Latest-available or delayed
+        information is never described
+        as live unless it genuinely
         is live.
       </p>
 
@@ -890,7 +995,7 @@
 
 
 
-    <article class="methodCard wide aiMethod">
+    <article class="methodCard wide">
 
       <span class="methodIcon">
         ✦
@@ -901,12 +1006,13 @@
       </small>
 
       <h2>
-        What Gemini may—and
-        may not—do
+        What Growfolio AI
+        May — and May Not — Do
       </h2>
 
 
       <div class="doDont">
+
 
         <div>
 
@@ -915,15 +1021,17 @@
           </b>
 
           <p>
-            Explain risk,
-            summarize the portfolio,
-            interpret concentration,
-            compare supplied holding
-            data and answer portfolio
-            questions.
+            Explain portfolio risk,
+            concentration,
+            diversification,
+            gains and losses,
+            compare supplied holdings
+            and summarize verified
+            portfolio information.
           </p>
 
         </div>
+
 
 
         <div>
@@ -933,9 +1041,9 @@
           </b>
 
           <p>
-            Invent prices,
+            Invent stock prices,
             fundamentals,
-            returns,
+            historical returns,
             beta,
             volatility,
             drawdown,
@@ -945,6 +1053,7 @@
           </p>
 
         </div>
+
 
       </div>
 
@@ -972,8 +1081,8 @@
     <p>
       Growfolio provides portfolio
       analytics and research tools
-      for educational and
-      informational purposes.
+      for educational and informational
+      purposes.
       It does not provide personalized
       investment advice or guarantee
       future returns.
