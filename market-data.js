@@ -1,240 +1,319 @@
 const headers = {
-  'User-Agent': 'Mozilla/5.0 Growfolio/1.0'
+  "User-Agent": "Mozilla/5.0 Growfolio/1.0"
 };
 
 async function json(url) {
-  const r = await fetch(url, { headers });
+  const response = await fetch(url, { headers });
 
-  if (!r.ok) {
-    throw new Error(`Market source ${r.status}`);
+  if (!response.ok) {
+    throw new Error(`Market source ${response.status}`);
   }
 
-  return r.json();
+  return response.json();
 }
 
+function normalizeName(value = "") {
+  return value
+    .toLowerCase()
+    .replace(/\blimited\b/g, "")
+    .replace(/\bltd\b/g, "")
+    .replace(/[^a-z0-9]/g, "")
+    .trim();
+}
 
-/*
-  Search using company name.
-  Prefer Indian NSE/BSE securities.
-*/
 export async function searchCompany(name) {
+  const query = String(name || "").trim();
 
-  const d = await json(
-    `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(name)}&quotesCount=8&newsCount=0`
+  if (!query) {
+    return [];
+  }
+
+  /*
+   * Allow exact Yahoo-style symbols:
+   * RELIANCE.NS
+   * RELIANCE.BO
+   * TCS.NS
+   */
+  if (/^[A-Z0-9&.-]+\.(NS|BO)$/i.test(query)) {
+    try {
+      const symbol = query.toUpperCase();
+
+      const data = await json(
+        `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=5d&interval=1d`
+      );
+
+      const result = data.chart?.result?.[0];
+      const meta = result?.meta;
+
+      if (meta) {
+        return [{
+          companyName:
+            meta.longName ||
+            meta.shortName ||
+            query,
+
+          symbol,
+
+          exchange:
+            symbol.endsWith(".NS")
+              ? "NSE"
+              : "BSE",
+
+          sector: null,
+          industry: null
+        }];
+      }
+    } catch {
+      // Continue with normal company search.
+    }
+  }
+
+  const data = await json(
+    `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(query)}&quotesCount=10&newsCount=0`
   );
 
-  return (d.quotes || [])
+  let matches = (data.quotes || [])
+    .filter(item => {
+      const symbol = item.symbol || "";
 
-    .filter(x =>
-      ['NSE', 'BSE'].includes(x.exchange) ||
-      /\.NS$|\.BO$/.test(x.symbol || '')
-    )
-
-    .map(x => ({
+      return (
+        symbol.endsWith(".NS") ||
+        symbol.endsWith(".BO") ||
+        item.exchange === "NSI" ||
+        item.exchange === "NSE" ||
+        item.exchange === "BSE"
+      );
+    })
+    .map(item => ({
       companyName:
-        x.longname ||
-        x.shortname ||
-        name,
+        item.longname ||
+        item.shortname ||
+        query,
 
-      symbol: x.symbol,
+      symbol: item.symbol,
 
       exchange:
-        x.symbol?.endsWith('.BO') ||
-        x.exchange === 'BSE'
-          ? 'BSE'
-          : 'NSE',
+        item.symbol?.endsWith(".BO") ||
+        item.exchange === "BSE"
+          ? "BSE"
+          : "NSE",
 
       sector: null,
       industry: null
     }));
-}
 
+  /*
+   * Remove duplicate ticker results.
+   */
+  matches = [
+    ...new Map(
+      matches.map(item => [
+        item.symbol,
+        item
+      ])
+    ).values()
+  ];
 
-/*
-  Resolve an exact BSE code.
-
-  Example:
-  500325 -> 500325.BO
-*/
-export async function resolveBseCode(code) {
-
-  const clean =
-    String(code || '')
-      .trim()
-      .replace(/\D/g, '');
-
-
-  if (!/^\d{6}$/.test(clean)) {
-    return null;
+  if (!matches.length) {
+    return [];
   }
 
+  const upperQuery =
+    query.toUpperCase();
 
-  const symbol =
-    `${clean}.BO`;
-
-
-  try {
-
-    const d = await json(
-      `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=5d&interval=1d`
+  /*
+   * If user typed TCS, automatically
+   * prefer TCS.NS.
+   */
+  const exactNseSymbol =
+    matches.find(
+      item =>
+        item.symbol?.toUpperCase() ===
+        `${upperQuery}.NS`
     );
 
-
-    const r =
-      d.chart?.result?.[0];
-
-
-    if (!r) {
-      return null;
-    }
-
-
-    const meta =
-      r.meta || {};
-
-
-    const price =
-      meta.regularMarketPrice;
-
-
-    /*
-      Reject code when Yahoo does not return
-      an identifiable security/price.
-    */
-    if (
-      !meta.symbol &&
-      !Number.isFinite(price)
-    ) {
-      return null;
-    }
-
-
-    return {
-
-      companyName:
-        meta.longName ||
-        meta.shortName ||
-        null,
-
-      symbol,
-
-      exchange: 'BSE',
-
-      sector: null,
-
-      industry: null,
-
-      bseCode: clean
-
-    };
-
-
-  } catch {
-
-    return null;
-
+  if (exactNseSymbol) {
+    return [exactNseSymbol];
   }
+
+  /*
+   * Exact BSE symbol is fallback.
+   */
+  const exactBseSymbol =
+    matches.find(
+      item =>
+        item.symbol?.toUpperCase() ===
+        `${upperQuery}.BO`
+    );
+
+  const normalizedQuery =
+    normalizeName(query);
+
+  /*
+   * Find companies whose names closely
+   * match the supplied company name.
+   */
+  const nameMatches =
+    matches.filter(item => {
+      const company =
+        normalizeName(item.companyName);
+
+      return (
+        company === normalizedQuery ||
+        company.includes(normalizedQuery) ||
+        normalizedQuery.includes(company)
+      );
+    });
+
+  /*
+   * Same company listed on NSE and BSE:
+   * automatically prefer NSE.
+   */
+  if (nameMatches.length) {
+    const nse =
+      nameMatches.find(
+        item =>
+          item.exchange === "NSE" ||
+          item.symbol?.endsWith(".NS")
+      );
+
+    if (nse) {
+      return [nse];
+    }
+
+    if (nameMatches.length === 1) {
+      return [nameMatches[0]];
+    }
+
+    const bse =
+      nameMatches.find(
+        item =>
+          item.exchange === "BSE" ||
+          item.symbol?.endsWith(".BO")
+      );
+
+    if (bse) {
+      return [bse];
+    }
+  }
+
+  /*
+   * Yahoo normally ranks the intended
+   * security first. Only accept it
+   * automatically when the company
+   * name still matches the query.
+   */
+  const firstNse =
+    matches.find(
+      item =>
+        item.exchange === "NSE" ||
+        item.symbol?.endsWith(".NS")
+    );
+
+  if (firstNse) {
+    const candidate =
+      normalizeName(firstNse.companyName);
+
+    if (
+      candidate.includes(normalizedQuery) ||
+      normalizedQuery.includes(candidate)
+    ) {
+      return [firstNse];
+    }
+  }
+
+  if (exactBseSymbol) {
+    return [exactBseSymbol];
+  }
+
+  /*
+   * Genuinely ambiguous.
+   * Growfolio must not guess.
+   */
+  return matches;
 }
 
-
 export async function quote(symbol) {
-
-  const d = await json(
+  const data = await json(
     `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=5d&interval=1d`
   );
 
+  const result =
+    data.chart?.result?.[0];
 
-  const r =
-    d.chart?.result?.[0];
-
-
-  const q =
-    r?.meta;
-
+  const meta =
+    result?.meta;
 
   const price =
-    q?.regularMarketPrice;
-
+    meta?.regularMarketPrice;
 
   return {
-
     value:
       Number.isFinite(price)
         ? price
         : null,
 
     source:
-      'Yahoo Finance',
+      "Yahoo Finance",
 
     sourceUrl:
-      `https://finance.yahoo.com/quote/${symbol}`,
+      `https://finance.yahoo.com/quote/${encodeURIComponent(symbol)}`,
 
     retrievedAt:
       new Date().toISOString(),
 
     retrievalMethod:
-      'free_api',
+      "free_api",
 
     status:
       Number.isFinite(price)
-        ? 'latest_available'
-        : 'unavailable'
-
+        ? "latest_available"
+        : "unavailable"
   };
 }
 
-
 export async function history(
   symbol,
-  range = '1y'
+  range = "1y"
 ) {
-
-  const d = await json(
+  const data = await json(
     `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=1d&events=div%2Csplits&includeAdjustedClose=true`
   );
 
+  const result =
+    data.chart?.result?.[0];
 
-  const r =
-    d.chart?.result?.[0];
+  const timestamps =
+    result?.timestamp || [];
 
-
-  const ts =
-    r?.timestamp || [];
-
-
-  const adj =
-    r?.indicators
+  const adjusted =
+    result?.indicators
       ?.adjclose?.[0]
       ?.adjclose || [];
 
-
   const close =
-    r?.indicators
+    result?.indicators
       ?.quote?.[0]
       ?.close || [];
 
+  return timestamps.flatMap(
+    (timestamp, index) => {
+      const price =
+        adjusted[index] ??
+        close[index];
 
-  return ts.flatMap(
-    (t, i) => {
+      if (!Number.isFinite(price)) {
+        return [];
+      }
 
-      const p =
-        adj[i] ??
-        close[i];
+      return [{
+        date:
+          new Date(timestamp * 1000)
+            .toISOString()
+            .slice(0, 10),
 
-
-      return Number.isFinite(p)
-
-        ? [{
-            date:
-              new Date(t * 1000)
-                .toISOString()
-                .slice(0, 10),
-
-            price: p
-          }]
-
-        : [];
-
+        price
+      }];
     }
   );
 }
