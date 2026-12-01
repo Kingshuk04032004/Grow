@@ -13,74 +13,87 @@ let chart;
 
 
 const $ =
-  s =>
-    document.querySelector(s);
+  selector =>
+    document.querySelector(
+      selector
+    );
 
 
 const money =
-  n =>
-    n == null
-      ? 'Data unavailable'
+  value =>
+    value == null
+      ? "Data unavailable"
       : new Intl.NumberFormat(
-          'en-IN',
+          "en-IN",
           {
-            style: 'currency',
-            currency: 'INR',
-            maximumFractionDigits: 0
+            style:
+              "currency",
+
+            currency:
+              "INR",
+
+            maximumFractionDigits:
+              0
           }
-        ).format(n);
+        )
+          .format(value);
 
 
 const num =
-  (n, d = 2) =>
-    n == null
-      ? '—'
-      : Number(n).toFixed(d);
+  (value, digits = 2) =>
+    value == null
+      ? "—"
+      : Number(value)
+          .toFixed(digits);
 
 
-const toast =
-  message => {
-    const t =
-      $('#toast');
+function toast(message) {
+  const element =
+    $("#toast");
 
-    t.textContent =
-      message;
+  element.textContent =
+    message;
 
-    t.style.display =
-      'block';
-
-    setTimeout(
-      () => {
-        t.style.display =
-          'none';
-      },
-      2500
-    );
-  };
+  element.style.display =
+    "block";
 
 
-// API helper
+  setTimeout(
+    () => {
+      element.style.display =
+        "none";
+    },
+    3000
+  );
+}
+
+
+/*
+ * Growfolio API helper.
+ */
 async function api(
   path,
-  opt = {}
+  options = {}
 ) {
   const token =
-    (await sb?.auth
-      .getSession())
+    (
+      await sb?.auth
+        .getSession()
+    )
       ?.data
       ?.session
       ?.access_token;
 
 
-  const r =
+  const response =
     await fetch(
       path,
       {
-        ...opt,
+        ...options,
 
         headers: {
-          'content-type':
-            'application/json',
+          "content-type":
+            "application/json",
 
           ...(token
             ? {
@@ -89,74 +102,93 @@ async function api(
               }
             : {}),
 
-          ...(opt.headers || {})
+          ...(options.headers || {})
         }
       }
     );
 
 
-  if (!r.ok) {
-    let e = {};
+  if (!response.ok) {
+    let body = {};
 
     try {
-      e =
-        await r.json();
+      body =
+        await response.json();
     } catch {}
 
 
     throw new Error(
-      e.error ||
-      `Request failed ${r.status}`
+      body.error ||
+      `Request failed ${response.status}`
     );
   }
 
 
-  return r.headers
-    .get('content-type')
-    ?.includes('json')
-      ? r.json()
-      : r;
+  const contentType =
+    response.headers
+      .get("content-type") ||
+    "";
+
+
+  if (
+    contentType.includes(
+      "application/json"
+    )
+  ) {
+    return response.json();
+  }
+
+
+  return response;
 }
 
 
-// Initialize
+/*
+ * Start Growfolio.
+ */
 async function init() {
   try {
-    const c =
+    const config =
       await fetch(
-        '/api/config'
-      ).then(
-        r => r.json()
-      );
+        "/api/config"
+      )
+        .then(
+          response =>
+            response.json()
+        );
 
 
     if (
-      c.supabaseUrl &&
-      c.supabaseAnonKey
+      config.supabaseUrl &&
+      config.supabaseAnonKey
     ) {
       sb =
         window.supabase
           .createClient(
-            c.supabaseUrl,
-            c.supabaseAnonKey
+            config.supabaseUrl,
+            config.supabaseAnonKey
           );
 
 
       session =
-        (await sb.auth
-          .getSession())
+        (
+          await sb.auth
+            .getSession()
+        )
           .data
           .session;
 
 
       sb.auth
         .onAuthStateChange(
-          (_event, s) => {
-            session = s;
+          (_event, newSession) => {
+            session =
+              newSession;
 
             renderAuth();
 
-            if (s) {
+
+            if (session) {
               loadPortfolio();
             }
           }
@@ -164,31 +196,39 @@ async function init() {
     }
 
 
-    renderAuth();
-
     bind();
+
+    renderAuth();
 
 
     if (session) {
-      show('overview');
+      show(
+        "overview"
+      );
+
       loadPortfolio();
+
     } else {
-      show('auth');
+      show(
+        "auth"
+      );
     }
 
-  } catch (e) {
+  } catch (error) {
     toast(
-      'Growfolio configuration error'
+      "Growfolio configuration failed."
     );
   }
 }
 
 
-// Bind controls
+/*
+ * UI event handlers.
+ */
 function bind() {
   document
     .querySelectorAll(
-      '[data-view]'
+      "[data-view]"
     )
     .forEach(
       button => {
@@ -204,11 +244,14 @@ function bind() {
     );
 
 
-  $('#theme').onclick =
+  $("#theme").onclick =
     () => {
       document.body
         .classList
-        .toggle('dark');
+        .toggle(
+          "dark"
+        );
+
 
       if (
         portfolio.holdings
@@ -219,97 +262,149 @@ function bind() {
     };
 
 
-  $('#authBtn').onclick =
+  $("#authBtn").onclick =
     async () => {
       if (session) {
         await sb.auth
           .signOut();
 
-        session = null;
+
+        session =
+          null;
+
 
         portfolio = {
           holdings: [],
           totals: {}
         };
 
+
         renderAuth();
 
-        show('auth');
+        show(
+          "auth"
+        );
+
       } else {
-        show('auth');
+        show(
+          "auth"
+        );
       }
     };
 
 
-  $('#login').onclick =
+  $("#login").onclick =
     login;
 
-  $('#signup').onclick =
+
+  $("#signup").onclick =
     signup;
 
-  $('#reset').onclick =
+
+  $("#reset").onclick =
     reset;
 
-  $('#resolve').onclick =
+
+  $("#resolve").onclick =
     resolve;
 
-  $('#askAi').onclick =
+
+  $("#askAi").onclick =
     askAI;
 
-  $('#exportBtn').onclick =
+
+  $("#exportBtn").onclick =
     exportExcel;
 
-  $('#importBtn').onclick =
+
+  $("#importBtn").onclick =
     () =>
-      $('#excelFile')
+      $("#excelFile")
         .click();
 
-  $('#excelFile').onchange =
-    readExcel;
 
-  $('#cancelImport').onclick =
+  $("#excelFile").onchange =
+    readPortfolioFile;
+
+
+  $("#cancelImport").onclick =
     clearImport;
 
-  $('#confirmImport').onclick =
+
+  $("#confirmImport").onclick =
     confirmImport;
 }
 
 
-// Navigation
+/*
+ * Page navigation.
+ */
 function show(id) {
   document
     .querySelectorAll(
-      '.view,#auth'
+      ".view,#auth"
     )
     .forEach(
-      x =>
-        x.classList
-          .add('hidden')
+      element =>
+        element.classList
+          .add(
+            "hidden"
+          )
     );
 
 
   $(`#${id}`)
     ?.classList
-    .remove('hidden');
+    .remove(
+      "hidden"
+    );
 }
 
 
-// Auth UI
+/*
+ * Login button state.
+ */
 function renderAuth() {
-  $('#authBtn')
+  $("#authBtn")
     .textContent =
     session
-      ? 'Logout'
-      : 'Login';
+      ? "Logout"
+      : "Login";
 }
 
 
-// Login
+/*
+ * Login.
+ */
 async function login() {
   if (!sb) {
-    $('#authMsg')
+    $("#authMsg")
       .textContent =
-      'Supabase is not configured.';
+      "Supabase is not configured.";
+
+    return;
+  }
+
+
+  const email =
+    $("#email")
+      .value
+      .trim();
+
+
+  const password =
+    $("#password")
+      .value;
+
+
+  if (
+    !email ||
+    !password
+  ) {
+    $("#authMsg")
+      .textContent =
+      "Enter your email and password.";
+
     return;
   }
 
@@ -319,34 +414,65 @@ async function login() {
   } =
     await sb.auth
       .signInWithPassword({
-        email:
-          $('#email').value,
-
-        password:
-          $('#password').value
+        email,
+        password
       });
 
 
-  $('#authMsg')
+  $("#authMsg")
     .textContent =
     error?.message ||
-    'Logged in';
+    "Logged in";
 
 
   if (!error) {
-    show('overview');
+    show(
+      "overview"
+    );
 
-    loadPortfolio();
+    await loadPortfolio();
   }
 }
 
 
-// Signup
+/*
+ * Signup.
+ */
 async function signup() {
   if (!sb) {
-    $('#authMsg')
+    $("#authMsg")
       .textContent =
-      'Supabase is not configured.';
+      "Supabase is not configured.";
+
+    return;
+  }
+
+
+  const email =
+    $("#email")
+      .value
+      .trim();
+
+
+  const password =
+    $("#password")
+      .value;
+
+
+  const fullName =
+    $("#name")
+      .value
+      .trim();
+
+
+  if (
+    !email ||
+    !password
+  ) {
+    $("#authMsg")
+      .textContent =
+      "Email and password are required.";
+
     return;
   }
 
@@ -356,16 +482,13 @@ async function signup() {
   } =
     await sb.auth
       .signUp({
-        email:
-          $('#email').value,
-
-        password:
-          $('#password').value,
+        email,
+        password,
 
         options: {
           data: {
             full_name:
-              $('#name').value
+              fullName
           },
 
           emailRedirectTo:
@@ -374,23 +497,32 @@ async function signup() {
       });
 
 
-  $('#authMsg')
+  $("#authMsg")
     .textContent =
     error?.message ||
-    'Account created. Check your email if confirmation is enabled.';
+    "Account created. Check your email if confirmation is enabled.";
 }
 
 
-// Password reset
+/*
+ * Password reset.
+ */
 async function reset() {
+  if (!sb) {
+    return;
+  }
+
+
   const email =
-    $('#email').value;
+    $("#email")
+      .value
+      .trim();
 
 
   if (!email) {
-    $('#authMsg')
+    $("#authMsg")
       .textContent =
-      'Enter your email first.';
+      "Enter your email first.";
 
     return;
   }
@@ -409,71 +541,87 @@ async function reset() {
       );
 
 
-  $('#authMsg')
+  $("#authMsg")
     .textContent =
     error?.message ||
-    'Password reset email sent.';
+    "Password reset email sent.";
 }
 
 
-// Load portfolio
+/*
+ * Load portfolio.
+ */
 async function loadPortfolio() {
   try {
     portfolio =
       await api(
-        '/api/portfolio'
+        "/api/portfolio"
       );
+
 
     renderPortfolio();
 
-  } catch (e) {
-    toast(e.message);
+  } catch (error) {
+    toast(
+      error.message
+    );
   }
 }
 
 
-// Render portfolio
+/*
+ * Portfolio dashboard.
+ */
 function renderPortfolio() {
-  const t =
+  const totals =
     portfolio.totals || {};
 
 
   const cards = [
     [
-      'TOTAL INVESTED',
-      money(t.invested)
+      "TOTAL INVESTED",
+      money(
+        totals.invested
+      )
     ],
 
     [
-      'CURRENT VALUE',
-      money(t.value)
+      "CURRENT VALUE",
+      money(
+        totals.value
+      )
     ],
 
     [
-      'TOTAL P&L',
-      money(t.pnl)
+      "TOTAL P&L",
+      money(
+        totals.pnl
+      )
     ],
 
     [
-      'P&L %',
-      t.pnlPct == null
-        ? '—'
-        : `${num(t.pnlPct)}%`
+      "P&L %",
+      totals.pnlPct == null
+        ? "—"
+        : `${num(
+            totals.pnlPct
+          )}%`
     ],
 
     [
-      'HOLDINGS',
-      t.count ?? 0
+      "HOLDINGS",
+      totals.count ?? 0
     ]
   ];
 
 
-  $('#kpis')
+  $("#kpis")
     .innerHTML =
     cards
       .map(
         ([label, value]) => `
           <div class="kpi">
+
             <small>
               ${label}
             </small>
@@ -481,176 +629,250 @@ function renderPortfolio() {
             <b>
               ${value}
             </b>
+
           </div>
         `
       )
-      .join('');
+      .join("");
 
 
-  const hs =
-    portfolio.holdings || [];
+  const holdings =
+    portfolio.holdings ||
+    [];
 
 
-  $('#holdingRows')
+  $("#holdingRows")
     .innerHTML =
-    hs
+    holdings
       .map(
-        h => `
+        holding => `
           <tr>
 
             <td>
+
               <b>
-                ${h.companyName || '—'}
+                ${
+                  holding.companyName ||
+                  "—"
+                }
               </b>
 
               <br>
 
               <small>
-                ${h.symbol || ''}
+                ${
+                  holding.symbol ||
+                  ""
+                }
+
+                ${
+                  holding.exchange
+                    ? ` · ${holding.exchange}`
+                    : ""
+                }
               </small>
 
+            </td>
+
+
+            <td>
               ${
-                h.bseCode
-                  ? `<br><span class="bseTag">BSE ${h.bseCode}</span>`
-                  : ''
+                holding.quantity
               }
             </td>
 
-            <td>
-              ${h.quantity}
-            </td>
 
             <td>
               ${money(
-                h.averageBuyPrice
+                holding.averageBuyPrice
               )}
             </td>
+
 
             <td>
               ${money(
-                h.currentPrice
+                holding.currentPrice
               )}
             </td>
+
 
             <td>
               ${money(
-                h.marketValue
+                holding.marketValue
               )}
             </td>
 
-            <td class="${
-              h.pnl >= 0
-                ? 'positive'
-                : 'negative'
-            }">
-              ${money(h.pnl)}
+
+            <td
+              class="${
+                Number(
+                  holding.pnl
+                ) >= 0
+                  ? "positive"
+                  : "negative"
+              }">
+
+              ${money(
+                holding.pnl
+              )}
+
             </td>
 
-            <td>
+
+            <td
+              class="${
+                Number(
+                  holding.pnlPct
+                ) >= 0
+                  ? "positive"
+                  : "negative"
+              }">
+
               ${
-                h.pnlPct == null
-                  ? '—'
-                  : num(h.pnlPct) +
-                    '%'
+                holding.pnlPct == null
+                  ? "—"
+                  : `${num(
+                      holding.pnlPct
+                    )}%`
               }
+
             </td>
 
-            <td>
-              ${num(h.beta)}
-            </td>
 
             <td>
               ${
-                h.volatility == null
-                  ? '—'
+                holding.beta == null
+                  ? "—"
                   : num(
-                      h.volatility
-                    ) + '%'
+                      holding.beta
+                    )
               }
             </td>
+
 
             <td>
               ${
-                h.maxDrawdown == null
-                  ? '—'
-                  : num(
-                      h.maxDrawdown
-                    ) + '%'
+                holding.volatility == null
+                  ? "—"
+                  : `${num(
+                      holding.volatility
+                    )}%`
               }
             </td>
 
+
             <td>
+              ${
+                holding.maxDrawdown == null
+                  ? "—"
+                  : `${num(
+                      holding.maxDrawdown
+                    )}%`
+              }
+            </td>
+
+
+            <td>
+
               <span class="badge">
                 ${
-                  h.dataStatus ||
-                  'unavailable'
+                  holding.dataStatus ||
+                  "unavailable"
                 }
               </span>
+
             </td>
 
+
             <td>
+
               <button
-                onclick="removeHolding('${h.id}')">
+                onclick="removeHolding('${holding.id}')">
+
                 Remove
+
               </button>
+
             </td>
 
           </tr>
         `
       )
-      .join('')
+      .join("")
 
     ||
 
     `
       <tr>
+
         <td colspan="12">
           No holdings yet.
         </td>
+
       </tr>
     `;
 
 
-  $('#overviewRows')
+  $("#overviewRows")
     .innerHTML =
-    hs
-      .slice(0, 6)
+    holdings
+      .slice(
+        0,
+        6
+      )
       .map(
-        h => `
+        holding => `
           <div class="snapshot">
 
             <b>
               ${
-                h.companyName ||
-                h.symbol ||
-                'Holding'
+                holding.companyName ||
+                holding.symbol ||
+                "Holding"
               }
             </b>
 
+
             <span>
-              ${h.symbol || ''}
+              ${
+                holding.symbol ||
+                ""
+              }
+
+              ${
+                holding.exchange
+                  ? ` · ${holding.exchange}`
+                  : ""
+              }
             </span>
+
 
             <div class="snapshotMeta">
 
               <span>
                 ${money(
-                  h.marketValue
+                  holding.marketValue
                 )}
               </span>
 
-              <span class="${
-                h.pnl >= 0
-                  ? 'positive'
-                  : 'negative'
-              }">
+
+              <span
+                class="${
+                  Number(
+                    holding.pnlPct
+                  ) >= 0
+                    ? "positive"
+                    : "negative"
+                }">
+
                 ${
-                  h.pnlPct == null
-                    ? '—'
-                    : num(
-                        h.pnlPct
-                      ) + '%'
+                  holding.pnlPct == null
+                    ? "—"
+                    : `${num(
+                        holding.pnlPct
+                      )}%`
                 }
+
               </span>
 
             </div>
@@ -658,7 +880,7 @@ function renderPortfolio() {
           </div>
         `
       )
-      .join('')
+      .join("")
 
     ||
 
@@ -668,7 +890,7 @@ function renderPortfolio() {
         style="
           position:static;
           align-items:flex-start;
-          text-align:left
+          text-align:left;
         ">
 
         <b>
@@ -676,9 +898,8 @@ function renderPortfolio() {
         </b>
 
         <span>
-          Go to Holdings to
-          add your first company
-          or import Excel.
+          Add your first holding
+          manually or import Excel/CSV.
         </span>
 
       </div>
@@ -689,31 +910,39 @@ function renderPortfolio() {
 }
 
 
-// Chart
+/*
+ * Allocation chart.
+ */
 function drawChart() {
-  const hs =
-    (portfolio.holdings || [])
+  const holdings =
+    (
+      portfolio.holdings ||
+      []
+    )
       .filter(
-        x =>
-          Number(x.marketValue) > 0
+        holding =>
+          Number(
+            holding.marketValue
+          ) > 0
       );
 
 
   if (chart) {
     chart.destroy();
+
     chart = null;
   }
 
 
-  $('#emptyAllocation')
+  $("#emptyAllocation")
     .classList
     .toggle(
-      'hidden',
-      hs.length > 0
+      "hidden",
+      holdings.length > 0
     );
 
 
-  if (!hs.length) {
+  if (!holdings.length) {
     return;
   }
 
@@ -723,34 +952,35 @@ function drawChart() {
       document.body
     )
       .getPropertyValue(
-        '--card'
+        "--card"
       )
       .trim();
 
 
   chart =
     new Chart(
-      $('#allocation'),
+      $("#allocation"),
       {
         type:
-          'doughnut',
+          "doughnut",
 
         data: {
           labels:
-            hs.map(
-              x =>
-                x.symbol ||
-                x.companyName
+            holdings.map(
+              holding =>
+                holding.symbol ||
+                holding.companyName
             ),
 
           datasets: [{
             data:
-              hs.map(
-                x =>
-                  x.marketValue
+              holdings.map(
+                holding =>
+                  holding.marketValue
               ),
 
-            borderWidth: 2,
+            borderWidth:
+              2,
 
             borderColor:
               cardColor
@@ -762,12 +992,12 @@ function drawChart() {
             false,
 
           cutout:
-            '68%',
+            "68%",
 
           plugins: {
             legend: {
               position:
-                'bottom',
+                "bottom",
 
               labels: {
                 usePointStyle:
@@ -787,103 +1017,164 @@ function drawChart() {
 }
 
 
-// Manual resolve
+/*
+ * Manual holding resolution.
+ */
 async function resolve() {
   if (!session) {
-    show('auth');
+    show(
+      "auth"
+    );
+
     return;
   }
 
 
-  const body = {
-    companyName:
-      $('#company')
+  const companyName =
+    $("#company")
+      .value
+      .trim();
+
+
+  const quantity =
+    Number(
+      $("#qty")
         .value
-        .trim(),
+    );
 
-    bseCode:
-      $('#bseCode')
+
+  const averageBuyPrice =
+    Number(
+      $("#avg")
         .value
-        .trim(),
-
-    quantity:
-      Number(
-        $('#qty').value
-      ),
-
-    averageBuyPrice:
-      Number(
-        $('#avg').value
-      )
-  };
+    );
 
 
-  $('#preview')
+  if (!companyName) {
+    $("#preview")
+      .textContent =
+      "Enter a company name.";
+
+    return;
+  }
+
+
+  if (
+    !Number.isFinite(
+      quantity
+    ) ||
+    quantity <= 0
+  ) {
+    $("#preview")
+      .textContent =
+      "Enter a valid quantity.";
+
+    return;
+  }
+
+
+  if (
+    !Number.isFinite(
+      averageBuyPrice
+    ) ||
+    averageBuyPrice <= 0
+  ) {
+    $("#preview")
+      .textContent =
+      "Enter a valid average buy price.";
+
+    return;
+  }
+
+
+  $("#preview")
     .innerHTML =
-    'Identifying company and retrieving market history…';
+    `
+      <div class="preview">
+        Identifying company and
+        retrieving market history…
+      </div>
+    `;
 
 
   try {
-    const x =
+    const result =
       await api(
-        '/api/resolve',
+        "/api/resolve",
         {
           method:
-            'POST',
+            "POST",
 
           body:
-            JSON.stringify(
-              body
-            )
+            JSON.stringify({
+              companyName,
+              quantity,
+              averageBuyPrice
+            })
         }
       );
 
 
     if (
-      x.status ===
-      'ambiguous'
+      result.status ===
+      "ambiguous"
     ) {
-      $('#preview')
-        .innerHTML = `
+      const options =
+        (
+          result.matches ||
+          []
+        )
+          .slice(
+            0,
+            6
+          )
+          .map(
+            match =>
+              `${match.companyName} — ${match.symbol}`
+          )
+          .join(
+            "<br>"
+          );
+
+
+      $("#preview")
+        .innerHTML =
+        `
           <div class="preview">
 
             <b>
-              Ambiguous company.
+              Company needs confirmation
             </b>
 
             <p>
-              ${
-                (x.matches || [])
-                  .map(
-                    m =>
-                      `${m.companyName} (${m.symbol})`
-                  )
-                  .join('<br>')
-              }
+              ${options}
             </p>
 
-            Add the 6-digit
-            BSE Code for exact
-            identification.
+            <p>
+              Enter a more specific
+              company name or exact
+              symbol such as
+              RELIANCE.NS.
+            </p>
 
           </div>
         `;
+
 
       return;
     }
 
 
     if (
-      x.status !==
-      'ready'
+      result.status !==
+      "ready"
     ) {
-      $('#preview')
-        .innerHTML = `
+      $("#preview")
+        .innerHTML =
+        `
           <div class="preview">
-            ${
-              x.error ||
-              'Company not found.'
-            }
+            Company could not be
+            identified.
           </div>
         `;
 
@@ -891,120 +1182,150 @@ async function resolve() {
     }
 
 
-    $('#preview')
-      .innerHTML = `
+    $("#preview")
+      .innerHTML =
+      `
         <div class="preview">
 
           <b>
-            ${x.companyName}
+            ${result.companyName}
             ·
-            ${x.symbol}
+            ${result.symbol}
           </b>
 
-          ${
-            x.bseCode
-              ? `<p class="bseLine">BSE Code: ${x.bseCode}</p>`
-              : ''
-          }
 
           <p>
+            ${result.exchange}
+            ·
+            ${result.dataStatus}
+            ·
+            ${result.source}
+          </p>
+
+
+          <p>
+
             Current:
             ${money(
-              x.currentPrice
+              result.currentPrice
             )}
+
             ·
-            P&L:
-            ${money(x.pnl)}
+
+            P&amp;L:
+            ${money(
+              result.pnl
+            )}
+
             ·
+
             Beta:
-            ${num(x.beta)}
+            ${num(
+              result.beta
+            )}
+
             ·
+
             Volatility:
             ${
-              x.volatility == null
-                ? '—'
-                : num(
-                    x.volatility
-                  ) + '%'
+              result.volatility == null
+                ? "—"
+                : `${num(
+                    result.volatility
+                  )}%`
             }
+
           </p>
+
 
           <button
             class="primary"
             id="confirmAdd">
+
             Confirm Add
+
           </button>
 
         </div>
       `;
 
 
-    $('#confirmAdd')
+    $("#confirmAdd")
       .onclick =
       async () => {
         try {
           await api(
-            '/api/holdings',
+            "/api/holdings",
             {
               method:
-                'POST',
+                "POST",
 
               body:
-                JSON.stringify(x)
+                JSON.stringify(
+                  result
+                )
             }
           );
 
 
           toast(
-            'Holding added'
+            "Holding added"
           );
 
 
-          $('#preview')
+          $("#company")
+            .value =
+            "";
+
+
+          $("#qty")
+            .value =
+            "";
+
+
+          $("#avg")
+            .value =
+            "";
+
+
+          $("#preview")
             .innerHTML =
-            '';
-
-
-          $('#company')
-            .value =
-            '';
-
-          $('#bseCode')
-            .value =
-            '';
-
-          $('#qty')
-            .value =
-            '';
-
-          $('#avg')
-            .value =
-            '';
+            "";
 
 
           await loadPortfolio();
 
-        } catch (e) {
-          toast(e.message);
+        } catch (error) {
+          toast(
+            error.message
+          );
         }
       };
 
-  } catch (e) {
-    $('#preview')
-      .textContent =
-      e.message;
+  } catch (error) {
+    $("#preview")
+      .innerHTML =
+      `
+        <div class="preview">
+          ${error.message}
+        </div>
+      `;
   }
 }
 
 
-// Remove holding
+/*
+ * Remove holding.
+ */
 window.removeHolding =
   async id => {
-    if (
-      !confirm(
-        'Remove this holding?'
-      )
-    ) {
+    const approved =
+      confirm(
+        "Remove this holding?"
+      );
+
+
+    if (!approved) {
       return;
     }
 
@@ -1014,56 +1335,79 @@ window.removeHolding =
         `/api/holdings/${id}`,
         {
           method:
-            'DELETE'
+            "DELETE"
         }
       );
 
 
       toast(
-        'Holding removed'
+        "Holding removed"
       );
 
 
       await loadPortfolio();
 
-    } catch (e) {
-      toast(e.message);
+    } catch (error) {
+      toast(
+        error.message
+      );
     }
   };
 
 
-// Clear import
+/*
+ * Reset import.
+ */
 function clearImport() {
   importRows = [];
 
-  $('#excelFile')
+
+  $("#excelFile")
     .value =
-    '';
+    "";
 
-  $('#importPanel')
+
+  $("#importPanel")
     .classList
-    .add('hidden');
+    .add(
+      "hidden"
+    );
 
-  $('#importRows')
+
+  $("#importRows")
     .innerHTML =
-    '';
+    "";
 
-  $('#importProgress')
+
+  $("#importSummary")
+    .innerHTML =
+    "";
+
+
+  $("#importProgress")
     .textContent =
-    '';
+    "";
 }
 
 
-// Read Excel
-async function readExcel(e) {
+/*
+ * Read Excel or CSV.
+ */
+async function readPortfolioFile(
+  event
+) {
   if (!session) {
-    show('auth');
+    show(
+      "auth"
+    );
+
     return;
   }
 
 
   const file =
-    e.target.files?.[0];
+    event.target
+      .files?.[0];
 
 
   if (!file) {
@@ -1071,15 +1415,16 @@ async function readExcel(e) {
   }
 
 
-  const allowed =
-    /\.(xlsx|csv|xls)$/i
-      .test(file.name);
-
-
-  if (!allowed) {
+  if (
+    !/\.(xlsx|xls|csv)$/i
+      .test(
+        file.name
+      )
+  ) {
     toast(
-      'Please select an Excel file.'
+      "Please select an Excel or CSV file."
     );
+
     return;
   }
 
@@ -1089,12 +1434,12 @@ async function readExcel(e) {
       await file.arrayBuffer();
 
 
-    const wb =
+    const workbook =
       XLSX.read(
         data,
         {
           type:
-            'array',
+            "array",
 
           cellFormula:
             false
@@ -1102,16 +1447,16 @@ async function readExcel(e) {
       );
 
 
-    const ws =
-      wb.Sheets[
-        wb.SheetNames[0]
+    const worksheet =
+      workbook.Sheets[
+        workbook.SheetNames[0]
       ];
 
 
     const rows =
       XLSX.utils
         .sheet_to_json(
-          ws,
+          worksheet,
           {
             defval:
               null,
@@ -1124,82 +1469,40 @@ async function readExcel(e) {
 
     importRows =
       rows.map(
-        (r, i) => {
-
+        (row, index) => {
           const companyName =
             String(
-              r[
-                'Company Name'
+              row[
+                "Company Name"
               ] ??
-              ''
+              ""
             )
               .trim();
 
 
-          let bseCode =
-            String(
-              r[
-                'BSE Code'
-              ] ??
-              ''
-            )
-              .trim()
-              .replace(
-                /\D/g,
-                ''
-              );
-
-
-          /*
-           * Excel may represent a
-           * numeric BSE code without
-           * leading zeros. BSE codes
-           * are normally six digits.
-           */
-          if (
-            bseCode &&
-            bseCode.length < 6
-          ) {
-            bseCode =
-              bseCode
-                .padStart(
-                  6,
-                  '0'
-                );
-          }
-
-
           const quantity =
             Number(
-              r['Quantity']
+              row[
+                "Quantity"
+              ]
             );
 
 
           const averageBuyPrice =
             Number(
-              r[
-                'Average Buy Price'
+              row[
+                "Average Buy Price"
               ]
             );
 
 
           let error =
-            '';
+            "";
 
 
           if (!companyName) {
             error =
-              'Blank company name';
-
-          } else if (
-            bseCode &&
-            !/^\d{6}$/
-              .test(
-                bseCode
-              )
-          ) {
-            error =
-              'BSE Code must contain 6 digits';
+              "Blank company name";
 
           } else if (
             !Number.isFinite(
@@ -1208,7 +1511,7 @@ async function readExcel(e) {
             quantity <= 0
           ) {
             error =
-              'Quantity must be greater than 0';
+              "Quantity must be greater than 0";
 
           } else if (
             !Number.isFinite(
@@ -1217,17 +1520,15 @@ async function readExcel(e) {
             averageBuyPrice <= 0
           ) {
             error =
-              'Average Buy Price must be greater than 0';
+              "Average Buy Price must be greater than 0";
           }
 
 
           return {
             row:
-              i + 2,
+              index + 2,
 
             companyName,
-
-            bseCode,
 
             quantity,
 
@@ -1242,36 +1543,43 @@ async function readExcel(e) {
     renderImportPreview();
 
 
-    $('#importPanel')
+    $("#importPanel")
       .classList
-      .remove('hidden');
+      .remove(
+        "hidden"
+      );
 
-  } catch (err) {
+  } catch (error) {
+    console.error(error);
+
     toast(
-      'Could not read Excel file'
+      "Could not read portfolio file."
     );
   }
 }
 
 
-// Import preview
+/*
+ * Render file validation preview.
+ */
 function renderImportPreview() {
   const valid =
     importRows
       .filter(
-        r =>
-          !r.error
+        row =>
+          !row.error
       )
       .length;
 
 
-  const bad =
+  const invalid =
     importRows.length -
     valid;
 
 
-  $('#importSummary')
-    .innerHTML = `
+  $("#importSummary")
+    .innerHTML =
+    `
       <span>
         ${importRows.length}
         rows
@@ -1283,98 +1591,96 @@ function renderImportPreview() {
       </span>
 
       <span class="import-bad">
-        ${bad}
+        ${invalid}
         need attention
       </span>
     `;
 
 
-  $('#importRows')
+  $("#importRows")
     .innerHTML =
     importRows
       .map(
-        r => `
+        row => `
           <tr>
 
             <td>
-              ${r.row}
+              ${row.row}
             </td>
 
             <td>
               ${
-                r.companyName ||
-                '—'
-              }
-            </td>
-
-            <td>
-              ${
-                r.bseCode ||
-                '—'
+                row.companyName ||
+                "—"
               }
             </td>
 
             <td>
               ${
                 Number.isFinite(
-                  r.quantity
+                  row.quantity
                 )
-                  ? r.quantity
-                  : '—'
+                  ? row.quantity
+                  : "—"
               }
             </td>
 
             <td>
               ${
                 Number.isFinite(
-                  r.averageBuyPrice
+                  row.averageBuyPrice
                 )
                   ? money(
-                      r.averageBuyPrice
+                      row.averageBuyPrice
                     )
-                  : '—'
+                  : "—"
               }
             </td>
 
-            <td class="${
-              r.error
-                ? 'import-bad'
-                : 'import-ok'
-            }">
+            <td
+              class="${
+                row.error
+                  ? "import-bad"
+                  : "import-ok"
+              }">
+
               ${
-                r.error ||
-                'Ready'
+                row.error ||
+                "Ready"
               }
+
             </td>
 
           </tr>
         `
       )
-      .join('');
+      .join("");
 
 
-  $('#confirmImport')
+  $("#confirmImport")
     .disabled =
-    !valid;
+    valid === 0;
 }
 
 
-// Confirm import
+/*
+ * Resolve and import each valid row.
+ */
 async function confirmImport() {
-  const valid =
+  const validRows =
     importRows
       .filter(
-        r =>
-          !r.error
+        row =>
+          !row.error
       );
 
 
-  if (!valid.length) {
+  if (!validRows.length) {
     return;
   }
 
 
-  $('#confirmImport')
+  $("#confirmImport")
     .disabled =
     true;
 
@@ -1382,61 +1688,57 @@ async function confirmImport() {
   let added =
     0;
 
+
   let failed =
     0;
 
 
   for (
-    let i = 0;
-    i < valid.length;
-    i++
+    let index = 0;
+    index < validRows.length;
+    index++
   ) {
-    const r =
-      valid[i];
+    const row =
+      validRows[index];
 
 
-    $('#importProgress')
+    $("#importProgress")
       .textContent =
-      `Processing ${i + 1} of ${valid.length}: ${r.companyName}`;
+      `Processing ${index + 1} of ${validRows.length}: ${row.companyName}`;
 
 
     try {
-      const x =
+      const resolved =
         await api(
-          '/api/resolve',
+          "/api/resolve",
           {
             method:
-              'POST',
+              "POST",
 
             body:
               JSON.stringify({
                 companyName:
-                  r.companyName,
-
-                bseCode:
-                  r.bseCode ||
-                  null,
+                  row.companyName,
 
                 quantity:
-                  r.quantity,
+                  row.quantity,
 
                 averageBuyPrice:
-                  r.averageBuyPrice
+                  row.averageBuyPrice
               })
           }
         );
 
 
       if (
-        x.status !==
-        'ready'
+        resolved.status !==
+        "ready"
       ) {
-        r.error =
-          x.status ===
-          'ambiguous'
-            ? 'Ambiguous — add BSE code or add manually'
-            : x.error ||
-              'Company not found';
+        row.error =
+          resolved.status ===
+          "ambiguous"
+            ? "Company needs confirmation"
+            : "Company not found";
 
         failed++;
 
@@ -1445,41 +1747,117 @@ async function confirmImport() {
 
 
       await api(
-        '/api/holdings',
+        "/api/holdings",
         {
           method:
-            'POST',
+            "POST",
 
           body:
-            JSON.stringify(x)
+            JSON.stringify(
+              resolved
+            )
         }
       );
 
 
+      row.error =
+        "";
+
+      row.imported =
+        true;
+
+
       added++;
 
-    } catch (e) {
-      r.error =
-        e.message;
+    } catch (error) {
+      row.error =
+        error.message;
 
       failed++;
     }
   }
 
 
-  renderImportPreview();
+  /*
+   * Show post-resolution results.
+   */
+  $("#importRows")
+    .innerHTML =
+    importRows
+      .map(
+        row => `
+          <tr>
+
+            <td>
+              ${row.row}
+            </td>
+
+            <td>
+              ${row.companyName}
+            </td>
+
+            <td>
+              ${row.quantity}
+            </td>
+
+            <td>
+              ${money(
+                row.averageBuyPrice
+              )}
+            </td>
+
+            <td
+              class="${
+                row.imported
+                  ? "import-ok"
+                  : row.error
+                    ? "import-bad"
+                    : ""
+              }">
+
+              ${
+                row.imported
+                  ? "Imported"
+                  : row.error ||
+                    "Ready"
+              }
+
+            </td>
+
+          </tr>
+        `
+      )
+      .join("");
 
 
-  $('#importProgress')
+  $("#importSummary")
+    .innerHTML =
+    `
+      <span>
+        ${importRows.length}
+        rows
+      </span>
+
+      <span class="import-ok">
+        ${added}
+        imported
+      </span>
+
+      <span class="import-bad">
+        ${failed}
+        need review
+      </span>
+    `;
+
+
+  $("#importProgress")
     .textContent =
-    `Imported ${added}. ${
-      failed
-        ? `${failed} need review.`
-        : 'All rows imported.'
-    }`;
+    failed
+      ? `Imported ${added}. ${failed} need review.`
+      : `Successfully imported ${added} holdings.`;
 
 
-  $('#confirmImport')
+  $("#confirmImport")
     .disabled =
     false;
 
@@ -1490,16 +1868,21 @@ async function confirmImport() {
   if (!failed) {
     setTimeout(
       clearImport,
-      1400
+      1500
     );
   }
 }
 
 
-// Gemini
+/*
+ * Growfolio AI.
+ */
 async function askAI() {
   if (!session) {
-    show('auth');
+    show(
+      "auth"
+    );
+
     return;
   }
 
@@ -1508,34 +1891,38 @@ async function askAI() {
     !portfolio.holdings
       ?.length
   ) {
-    $('#aiAnswer')
+    $("#aiAnswer")
       .textContent =
-      'Add at least one holding before requesting portfolio analysis.';
+      "Add at least one holding before requesting portfolio analysis.";
 
     return;
   }
 
 
-  $('#aiAnswer')
+  const question =
+    $("#aiPrompt")
+      .value
+      .trim();
+
+
+  $("#aiAnswer")
     .textContent =
-    'Analyzing your portfolio…';
+    "Analyzing your portfolio…";
 
 
   try {
-    const r =
+    const result =
       await api(
-        '/api/ai',
+        "/api/ai",
         {
           method:
-            'POST',
+            "POST",
 
           body:
             JSON.stringify({
               question:
-                $('#aiPrompt')
-                  .value
-                  .trim() ||
-                'Summarize my portfolio, its concentration and risk.',
+                question ||
+                "Summarize my portfolio, concentration, gains, losses and historical risk.",
 
               portfolio
             })
@@ -1543,69 +1930,83 @@ async function askAI() {
       );
 
 
-    $('#aiAnswer')
+    $("#aiAnswer")
       .textContent =
-      r.text;
+      result.text;
 
-  } catch (e) {
-    $('#aiAnswer')
+  } catch (error) {
+    $("#aiAnswer")
       .textContent =
-      e.message;
+      error.message;
   }
 }
 
 
-// Excel export
+/*
+ * Portfolio export.
+ */
 async function exportExcel() {
   if (!session) {
-    show('auth');
+    show(
+      "auth"
+    );
+
     return;
   }
 
 
   try {
-    const r =
+    const response =
       await api(
-        '/api/export'
+        "/api/export"
       );
 
 
-    const b =
-      await r.blob();
+    const blob =
+      await response.blob();
 
 
-    const u =
-      URL.createObjectURL(b);
+    const url =
+      URL.createObjectURL(
+        blob
+      );
 
 
-    const a =
+    const link =
       document
-        .createElement('a');
+        .createElement(
+          "a"
+        );
 
 
-    a.href =
-      u;
+    link.href =
+      url;
 
-    a.download =
-      'Growfolio_Portfolio.xlsx';
+
+    link.download =
+      "Growfolio_Portfolio.xlsx";
 
 
     document.body
-      .appendChild(a);
+      .appendChild(
+        link
+      );
 
 
-    a.click();
+    link.click();
 
 
-    a.remove();
+    link.remove();
 
 
     URL.revokeObjectURL(
-      u
+      url
     );
 
-  } catch (e) {
-    toast(e.message);
+  } catch (error) {
+    toast(
+      error.message
+    );
   }
 }
 
