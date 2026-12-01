@@ -77,7 +77,8 @@ header {
     0 max(24px,5vw);
 
   border-bottom:
-    1px solid var(--line);
+    1px solid
+    var(--line);
 
   position:sticky;
 
@@ -97,7 +98,7 @@ header {
 }
 
 
-/* LOGO */
+/* BRAND */
 
 .brand {
   display:flex;
@@ -122,9 +123,9 @@ header {
 
   place-items:center;
 
-  width:34px;
+  width:36px;
 
-  height:34px;
+  height:36px;
 
   border-radius:10px;
 
@@ -266,10 +267,29 @@ main {
 }
 
 
+/* TYPOGRAPHY */
+
+small,
+.eyebrow {
+  letter-spacing:.18em;
+
+  color:
+    var(--gold);
+
+  font-weight:800;
+}
+
+
+.muted {
+  color:
+    var(--muted);
+}
+
+
 /* OVERVIEW */
 
 .overviewIntro {
-  min-height:200px;
+  min-height:190px;
 
   display:flex;
 
@@ -281,7 +301,7 @@ main {
   gap:30px;
 
   padding:
-    18px 0 12px;
+    14px 0;
 }
 
 
@@ -290,7 +310,11 @@ main {
 .methodHero h1 {
   font:
     700
-    clamp(38px,5.2vw,68px)/1.02
+    clamp(
+      38px,
+      5.2vw,
+      68px
+    )/1.02
     Georgia,
     serif;
 
@@ -320,31 +344,7 @@ main {
 }
 
 
-small,
-.eyebrow {
-  letter-spacing:.18em;
-
-  color:
-    var(--gold);
-
-  font-weight:800;
-}
-
-
-/* KPI */
-
-.kpis {
-  display:grid;
-
-  grid-template-columns:
-    repeat(5,1fr);
-
-  gap:12px;
-
-  margin:
-    16px 0;
-}
-
+/* CARDS */
 
 .kpi,
 .panel,
@@ -356,14 +356,30 @@ small,
     1px solid
     var(--line);
 
-  border-radius:
-    16px;
+  border-radius:16px;
 
-  padding:
-    20px;
+  padding:20px;
 
   box-shadow:
     var(--shadow);
+}
+
+
+/* KPI */
+
+.kpis {
+  display:grid;
+
+  grid-template-columns:
+    repeat(
+      5,
+      1fr
+    );
+
+  gap:12px;
+
+  margin:
+    16px 0;
 }
 
 
@@ -534,7 +550,10 @@ small,
   display:grid;
 
   grid-template-columns:
-    repeat(3,1fr);
+    repeat(
+      3,
+      1fr
+    );
 
   gap:10px;
 
@@ -558,6 +577,16 @@ small,
 
 .snapshot b {
   display:block;
+
+  margin-bottom:3px;
+}
+
+
+.snapshot > span {
+  color:
+    var(--muted);
+
+  font-size:12px;
 }
 
 
@@ -567,12 +596,14 @@ small,
   justify-content:
     space-between;
 
+  gap:10px;
+
   color:
     var(--muted);
 
   font-size:12px;
 
-  margin-top:7px;
+  margin-top:8px;
 }
 
 
@@ -588,14 +619,15 @@ small,
 
 .auth h1 {
   font:
-    700 42px/1.05
+    700
+    42px/1.05
     Georgia,
     serif;
 }
 
 
 .auth input,
-.form4 input,
+.form3 input,
 textarea {
   width:100%;
 
@@ -621,7 +653,7 @@ textarea {
 
 
 .auth input:focus,
-.form4 input:focus,
+.form3 input:focus,
 textarea:focus {
   border-color:
     var(--purple);
@@ -636,7 +668,7 @@ textarea:focus {
 }
 
 
-/* GENERAL LAYOUT */
+/* HOLDINGS LAYOUT */
 
 .row,
 .sectionHead {
@@ -659,14 +691,16 @@ textarea:focus {
 
 .sectionHead p {
   margin:0;
+
+  max-width:720px;
 }
 
 
-.form4 {
+.form3 {
   display:grid;
 
   grid-template-columns:
-    2fr 1fr 1fr 1fr;
+    2fr 1fr 1fr;
 
   gap:10px;
 }
@@ -677,7 +711,7 @@ textarea:focus {
 }
 
 
-/* TABLE */
+/* TABLES */
 
 .tableWrap {
   overflow:auto;
@@ -687,7 +721,7 @@ textarea:focus {
 
 
 .compact {
-  max-height:340px;
+  max-height:360px;
 }
 
 
@@ -711,8 +745,7 @@ td {
     1px solid
     var(--line);
 
-  white-space:
-    nowrap;
+  white-space:nowrap;
 }
 
 
@@ -739,6 +772,8 @@ th {
 
 
 .badge {
+  display:inline-block;
+
   font-size:11px;
 
   padding:
@@ -755,27 +790,7 @@ th {
 }
 
 
-.bseTag {
-  display:inline-block;
-
-  margin-top:3px;
-
-  padding:
-    2px 6px;
-
-  border-radius:12px;
-
-  font-size:10px;
-
-  background:
-    var(--goldSoft);
-
-  color:
-    var(--purple);
-}
-
-
-/* MANUAL PREVIEW */
+/* PREVIEW */
 
 #preview {
   margin-top:14px;
@@ -787,7 +802,7 @@ th {
     3px solid
     var(--gold);
 
-  padding:12px;
+  padding:14px;
 
   background:
     var(--bg);
@@ -797,11 +812,9 @@ th {
 }
 
 
-.bseLine {
+.preview p {
   color:
     var(--muted);
-
-  font-size:12px;
 }
 
 
@@ -812,13 +825,7 @@ textarea {
 }
 
 
-.muted {
-  color:
-    var(--muted);
-}
-
-
-/* EXCEL IMPORT */
+/* IMPORT */
 
 .importPanel {
   border-color:
@@ -838,6 +845,9 @@ textarea {
   gap:8px;
 
   flex-wrap:wrap;
+
+  margin:
+    12px 0;
 }
 
 
@@ -890,6 +900,11 @@ textarea {
 
   bottom:20px;
 
+  max-width:
+    calc(
+      100vw - 40px
+    );
+
   background:
     var(--ink);
 
@@ -904,6 +919,10 @@ textarea {
   display:none;
 
   z-index:20;
+
+  box-shadow:
+    0 10px 30px
+    rgba(0,0,0,.15);
 }
 
 
@@ -932,8 +951,7 @@ textarea {
 
 
 /*
- * Same cream/gold theme
- * throughout Methodology.
+ * Cream/gold methodology theme.
  */
 
 .trustCard {
@@ -984,7 +1002,8 @@ textarea {
   display:block;
 
   font:
-    700 28px/1.15
+    700
+    28px/1.15
     Georgia,
     serif;
 
@@ -1010,7 +1029,10 @@ textarea {
   display:grid;
 
   grid-template-columns:
-    repeat(4,1fr);
+    repeat(
+      4,
+      1fr
+    );
 
   border:
     1px solid
@@ -1055,13 +1077,14 @@ textarea {
 
 
 .methodStats div:last-child {
-  border:0;
+  border-right:0;
 }
 
 
 .methodStats b {
   font:
-    700 26px
+    700
+    26px
     Georgia,
     serif;
 
@@ -1081,15 +1104,16 @@ textarea {
   display:grid;
 
   grid-template-columns:
-    repeat(2,1fr);
+    repeat(
+      2,
+      1fr
+    );
 
   gap:16px;
 }
 
 
-.methodCard,
-.methodCard.wide,
-.aiMethod {
+.methodCard {
   position:relative;
 
   min-height:245px;
@@ -1141,7 +1165,8 @@ textarea {
     var(--purple);
 
   font:
-    700 22px
+    700
+    22px
     Georgia,
     serif;
 
@@ -1231,7 +1256,7 @@ textarea {
 }
 
 
-/* AI BOUNDARY */
+/* AI RULES */
 
 .doDont {
   display:grid;
@@ -1315,7 +1340,8 @@ textarea {
 
 .methodFooter h2 {
   font:
-    700 30px
+    700
+    30px
     Georgia,
     serif;
 
@@ -1338,12 +1364,27 @@ textarea {
 
   .kpis {
     grid-template-columns:
-      repeat(2,1fr);
+      repeat(
+        2,
+        1fr
+      );
   }
 
 
   .overviewGrid,
   .methodHero {
+    grid-template-columns:
+      1fr;
+  }
+
+
+  .snapshotRows {
+    grid-template-columns:
+      1fr 1fr;
+  }
+
+
+  .form3 {
     grid-template-columns:
       1fr;
   }
@@ -1358,18 +1399,6 @@ textarea {
   .methodStats
   div:nth-child(2) {
     border-right:0;
-  }
-
-
-  .snapshotRows {
-    grid-template-columns:
-      1fr 1fr;
-  }
-
-
-  .form4 {
-    grid-template-columns:
-      1fr 1fr;
   }
 
 
@@ -1465,24 +1494,6 @@ textarea {
 }
 
 
-@media(max-width:600px) {
-  .form3 {
-  display:grid;
-  grid-template-columns:
-    2fr 1fr 1fr;
-  gap:10px;
-}
-
-@media(max-width:900px) {
-  .form3 {
-    grid-template-columns:1fr;
-  }
-}
-
-
-}
-
-
 @media(max-width:480px) {
 
   main {
@@ -1511,8 +1522,7 @@ textarea {
 
   .kpis
   .kpi:last-child {
-    grid-column:
-      auto;
+    grid-column:auto;
   }
 
 
@@ -1541,8 +1551,7 @@ textarea {
   .overviewIntro h1,
   .sectionHead h1,
   .methodHero h1 {
-    font-size:
-      42px;
+    font-size:42px;
   }
 
 }
