@@ -1,20 +1,19 @@
-import 'dotenv/config';
+import "dotenv/config";
 
-import express from 'express';
-import helmet from 'helmet';
-import rateLimit from 'express-rate-limit';
-import ExcelJS from 'exceljs';
+import express from "express";
+import helmet from "helmet";
+import rateLimit from "express-rate-limit";
+import ExcelJS from "exceljs";
 
 import {
   createClient
-} from '@supabase/supabase-js';
+} from "@supabase/supabase-js";
 
 import {
   searchCompany,
-  resolveBseCode,
   quote,
   history
-} from './market-data.js';
+} from "./market-data.js";
 
 import {
   investedAmount,
@@ -28,7 +27,7 @@ import {
   maxDrawdown,
   beta,
   portfolioTotals
-} from './finance.js';
+} from "./finance.js";
 
 
 const app = express();
@@ -43,14 +42,16 @@ app.use(
   })
 );
 
+
 app.use(
   express.json({
-    limit: '1mb'
+    limit: "1mb"
   })
 );
 
+
 app.use(
-  '/api',
+  "/api",
   rateLimit({
     windowMs: 60000,
     limit: 100
@@ -58,269 +59,344 @@ app.use(
 );
 
 
-// IMPORTANT:
-// Your GitHub files are directly in root,
-// so serve root rather than /public.
-app.use(express.static('.'));
+/*
+ * Your GitHub files are directly
+ * in the repository root.
+ */
+app.use(
+  express.static(".")
+);
 
 
-const url =
+const supabaseUrl =
   process.env.SUPABASE_URL;
 
-const anon =
+
+const supabaseAnonKey =
   process.env.SUPABASE_ANON_KEY;
 
-const service =
-  process.env.SUPABASE_SERVICE_ROLE_KEY;
 
+/*
+ * Public Supabase client.
+ *
+ * This validates authentication
+ * tokens.
+ */
+const publicSupabase =
+  supabaseUrl &&
+  supabaseAnonKey
 
-const admin =
-  url && service
     ? createClient(
-        url,
-        service,
+        supabaseUrl,
+        supabaseAnonKey,
         {
           auth: {
-            persistSession: false
+            persistSession: false,
+            autoRefreshToken: false
           }
         }
       )
+
     : null;
 
 
-const publicSb =
-  url && anon
-    ? createClient(
-        url,
-        anon,
-        {
-          auth: {
-            persistSession: false
-          }
+/*
+ * Create a database client carrying
+ * the current user's JWT.
+ *
+ * Supabase RLS therefore controls
+ * access to portfolios and holdings.
+ */
+function userDatabase(token) {
+  return createClient(
+    supabaseUrl,
+    supabaseAnonKey,
+    {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false
+      },
+
+      global: {
+        headers: {
+          Authorization:
+            `Bearer ${token}`
         }
-      )
-    : null;
+      }
+    }
+  );
+}
 
 
-// Authentication middleware
+/*
+ * Authentication middleware.
+ */
 async function auth(
   req,
   res,
   next
 ) {
-  if (!publicSb) {
+  if (!publicSupabase) {
     return res
       .status(503)
       .json({
         error:
-          'Supabase is not configured'
+          "Supabase is not configured"
       });
   }
 
+
   const token =
-    (req.headers.authorization || '')
-      .replace(/^Bearer /, '');
+    (
+      req.headers.authorization ||
+      ""
+    )
+      .replace(
+        /^Bearer\s+/i,
+        ""
+      )
+      .trim();
+
 
   if (!token) {
     return res
       .status(401)
       .json({
         error:
-          'Login required'
+          "Login required"
       });
   }
+
 
   const {
     data,
     error
   } =
-    await publicSb.auth
+    await publicSupabase
+      .auth
       .getUser(token);
+
 
   if (
     error ||
-    !data.user
+    !data?.user
   ) {
     return res
       .status(401)
       .json({
         error:
-          'Invalid session'
+          "Invalid session"
       });
   }
 
+
   req.user =
     data.user;
+
+
+  req.token =
+    token;
+
+
+  req.db =
+    userDatabase(token);
+
 
   next();
 }
 
 
-// Get/create user's portfolio
-async function portfolioId(uid) {
-  if (!admin) {
-    throw new Error(
-      'Database is not configured'
-    );
-  }
-
-  let {
+/*
+ * Get or create the logged-in
+ * user's portfolio.
+ */
+async function portfolioId(
+  db,
+  uid
+) {
+  const {
     data,
     error
   } =
-    await admin
-      .from('portfolios')
-      .select('id')
-      .eq('user_id', uid)
+    await db
+      .from("portfolios")
+      .select("id")
+      .eq(
+        "user_id",
+        uid
+      )
       .limit(1)
       .maybeSingle();
+
 
   if (error) {
     throw error;
   }
 
+
   if (data) {
     return data.id;
   }
 
-  const r =
-    await admin
-      .from('portfolios')
+
+  const created =
+    await db
+      .from("portfolios")
       .insert({
-        user_id: uid,
-        name: 'My Portfolio'
+        user_id:
+          uid,
+
+        name:
+          "My Portfolio"
       })
-      .select('id')
+      .select("id")
       .single();
 
-  if (r.error) {
-    throw r.error;
+
+  if (created.error) {
+    throw created.error;
   }
 
-  return r.data.id;
+
+  return created.data.id;
 }
 
 
-// Audit helper
+/*
+ * Audit helper.
+ */
 async function audit(
+  db,
   uid,
   action,
-  resource_type = 'portfolio',
-  resource_id = null,
+  resourceType = "portfolio",
+  resourceId = null,
   metadata = {}
 ) {
-  if (!admin) {
-    return;
-  }
+  try {
+    const {
+      error
+    } =
+      await db
+        .from("audit_logs")
+        .insert({
+          user_id:
+            uid,
 
-  await admin
-    .from('audit_logs')
-    .insert({
-      user_id: uid,
-      action,
-      resource_type,
-      resource_id,
-      description: action,
-      status: 'SUCCESS',
-      metadata
-    });
+          action,
+
+          resource_type:
+            resourceType,
+
+          resource_id:
+            resourceId,
+
+          description:
+            action,
+
+          status:
+            "SUCCESS",
+
+          metadata
+        });
+
+
+    if (error) {
+      console.error(
+        "Audit log failed:",
+        error.message
+      );
+    }
+
+  } catch (error) {
+    console.error(
+      "Audit log failed:",
+      error.message
+    );
+  }
 }
 
 
-// Resolve + calculate holding
+/*
+ * Company resolution + deterministic
+ * financial calculations.
+ */
 async function enrich(row) {
-  let company = null;
-
-
-  // FIRST: use BSE code when supplied
-  if (row.bseCode) {
-    company =
-      await resolveBseCode(
-        row.bseCode
-      );
-
-    if (!company) {
-      return {
-        ...row,
-        status: 'not_found',
-        error:
-          'BSE code could not be verified'
-      };
-    }
-
-    company.companyName =
-      company.companyName ||
-      row.companyName;
-  }
-
-
-  // SECOND: company-name search
-  if (!company) {
-    const matches =
-      await searchCompany(
-        row.companyName
-      );
-
-    if (
-      matches.length !== 1
-    ) {
-      return {
-        ...row,
-
-        status:
-          matches.length
-            ? 'ambiguous'
-            : 'not_found',
-
-        matches
-      };
-    }
-
-    company =
-      matches[0];
-  }
-
-
-  const q =
-    await quote(
-      company.symbol
+  const matches =
+    await searchCompany(
+      row.companyName
     );
 
 
-  const hist =
-    await history(
-      company.symbol
+  if (!matches.length) {
+    return {
+      ...row,
+
+      status:
+        "not_found",
+
+      matches: []
+    };
+  }
+
+
+  if (matches.length !== 1) {
+    return {
+      ...row,
+
+      status:
+        "ambiguous",
+
+      matches
+    };
+  }
+
+
+  const company =
+    matches[0];
+
+
+  const [
+    currentQuote,
+    stockHistory,
+    niftyHistory
+  ] =
+    await Promise.all([
+      quote(
+        company.symbol
+      ),
+
+      history(
+        company.symbol
+      ),
+
+      history(
+        "^NSEI"
+      )
+    ]);
+
+
+  const stockReturns =
+    dailyReturns(
+      stockHistory
     );
 
 
-  // NIFTY 50 benchmark
-  const bench =
-    await history('^NSEI');
+  const niftyReturns =
+    dailyReturns(
+      niftyHistory
+    );
 
 
-  const dr =
-    dailyReturns(hist);
-
-
-  const br =
-    dailyReturns(bench);
-
-
-  const cur =
-    q.value;
+  const currentPrice =
+    currentQuote.value;
 
 
   return {
     ...row,
     ...company,
 
-    bseCode:
-      row.bseCode ||
-      company.bseCode ||
-      null,
-
-    currentPrice:
-      cur,
+    currentPrice,
 
     investedAmount:
       investedAmount(
@@ -331,113 +407,145 @@ async function enrich(row) {
     marketValue:
       marketValue(
         row.quantity,
-        cur
+        currentPrice
       ),
 
     pnl:
       pnl(
         row.quantity,
         row.averageBuyPrice,
-        cur
+        currentPrice
       ),
 
     pnlPct:
       pnlPct(
         row.averageBuyPrice,
-        cur
+        currentPrice
       ),
 
     oneYearReturn:
-      oneYearReturn(hist),
+      oneYearReturn(
+        stockHistory
+      ),
 
     cagr:
-      cagr(hist),
+      cagr(
+        stockHistory
+      ),
 
     volatility:
-      volatility(dr),
+      volatility(
+        stockReturns
+      ),
 
     beta:
       beta(
-        dr,
-        br
+        stockReturns,
+        niftyReturns
       ),
 
     maxDrawdown:
-      maxDrawdown(hist),
+      maxDrawdown(
+        stockHistory
+      ),
 
     dataStatus:
-      q.status,
+      currentQuote.status,
 
     source:
-      q.source,
+      currentQuote.source,
+
+    sourceUrl:
+      currentQuote.sourceUrl,
+
+    retrievedAt:
+      currentQuote.retrievedAt,
 
     status:
-      'ready'
+      "ready"
   };
 }
 
 
-// Frontend config
+/*
+ * Public browser configuration.
+ *
+ * Only public Supabase credentials
+ * are exposed.
+ */
 app.get(
-  '/api/config',
-  (req, res) =>
+  "/api/config",
+  (req, res) => {
     res.json({
       supabaseUrl:
-        url || '',
+        supabaseUrl || "",
 
       supabaseAnonKey:
-        anon || ''
-    })
+        supabaseAnonKey || ""
+    });
+  }
 );
 
 
-// Health
+/*
+ * Health check.
+ */
 app.get(
-  '/api/health',
-  (req, res) =>
+  "/api/health",
+  (req, res) => {
     res.json({
       ok: true,
+
       time:
         new Date()
           .toISOString()
-    })
+    });
+  }
 );
 
 
-// Portfolio
+/*
+ * Get logged-in user's portfolio.
+ */
 app.get(
-  '/api/portfolio',
+  "/api/portfolio",
   auth,
   async (req, res) => {
     try {
       const pid =
         await portfolioId(
+          req.db,
           req.user.id
         );
+
 
       const {
         data,
         error
       } =
-        await admin
-          .from('holdings')
+        await req.db
+          .from("holdings")
           .select(
-            '*,companies(*)'
+            "*,companies(*)"
           )
           .eq(
-            'portfolio_id',
+            "portfolio_id",
             pid
           )
           .order(
-            'created_at'
+            "created_at",
+            {
+              ascending: true
+            }
           );
+
 
       if (error) {
         throw error;
       }
 
 
-      const h =
+      const holdings =
         (data || [])
           .map(x => ({
             id:
@@ -450,11 +558,13 @@ app.get(
 
             symbol:
               x.companies
-                ?.symbol,
+                ?.symbol ||
+              x.snapshot?.symbol,
 
             exchange:
               x.companies
-                ?.exchange,
+                ?.exchange ||
+              x.snapshot?.exchange,
 
             quantity:
               Number(
@@ -471,103 +581,145 @@ app.get(
 
 
       res.json({
-        holdings: h,
+        holdings,
 
         totals:
-          portfolioTotals(h)
+          portfolioTotals(
+            holdings
+          )
       });
 
-    } catch (e) {
+    } catch (error) {
+      console.error(
+        "Portfolio error:",
+        error
+      );
+
+
       res
         .status(500)
         .json({
-          error: e.message
+          error:
+            error.message
         });
     }
   }
 );
 
 
-// Resolve holding
+/*
+ * Resolve company from:
+ *
+ * Company Name
+ * Quantity
+ * Average Buy Price
+ *
+ * Nothing else is required.
+ */
 app.post(
-  '/api/resolve',
+  "/api/resolve",
   auth,
   async (req, res) => {
     try {
       const {
         companyName,
-        bseCode,
         quantity,
         averageBuyPrice
       } =
-        req.body;
+        req.body || {};
 
 
-      if (
-        !companyName?.trim() ||
-        !(quantity > 0) ||
-        !(averageBuyPrice > 0)
-      ) {
-        return res
-          .status(400)
-          .json({
-            error:
-              'Company Name, positive Quantity and Average Buy Price are required'
-          });
-      }
-
-
-      if (
-        bseCode &&
-        !/^\d{6}$/.test(
-          String(bseCode)
-            .trim()
+      const company =
+        String(
+          companyName || ""
         )
+          .trim();
+
+
+      const qty =
+        Number(quantity);
+
+
+      const avg =
+        Number(
+          averageBuyPrice
+        );
+
+
+      if (!company) {
+        return res
+          .status(400)
+          .json({
+            error:
+              "Company Name is required"
+          });
+      }
+
+
+      if (
+        !Number.isFinite(qty) ||
+        qty <= 0
       ) {
         return res
           .status(400)
           .json({
             error:
-              'BSE Code must contain exactly 6 digits'
+              "Quantity must be greater than 0"
           });
       }
 
 
-      res.json(
+      if (
+        !Number.isFinite(avg) ||
+        avg <= 0
+      ) {
+        return res
+          .status(400)
+          .json({
+            error:
+              "Average Buy Price must be greater than 0"
+          });
+      }
+
+
+      const result =
         await enrich({
           companyName:
-            companyName.trim(),
-
-          bseCode:
-            bseCode
-              ? String(bseCode)
-                  .trim()
-              : null,
+            company,
 
           quantity:
-            Number(quantity),
+            qty,
 
           averageBuyPrice:
-            Number(
-              averageBuyPrice
-            )
-        })
+            avg
+        });
+
+
+      res.json(result);
+
+    } catch (error) {
+      console.error(
+        "Resolve error:",
+        error
       );
 
-    } catch (e) {
+
       res
         .status(502)
         .json({
-          error: e.message
+          error:
+            error.message
         });
     }
   }
 );
 
 
-// Save holding
+/*
+ * Save holding.
+ */
 app.post(
-  '/api/holdings',
+  "/api/holdings",
   auth,
   async (req, res) => {
     try {
@@ -576,39 +728,53 @@ app.post(
 
 
       if (
+        !x ||
         x.status !==
-        'ready'
+        "ready"
       ) {
         return res
           .status(400)
           .json({
             error:
-              'Resolve the company first'
+              "Resolve the company first"
           });
       }
 
 
+      /*
+       * Check shared company identity.
+       */
       let {
-        data: c
+        data: company,
+        error: findError
       } =
-        await admin
-          .from('companies')
-          .select('id')
+        await req.db
+          .from("companies")
+          .select("id")
           .eq(
-            'symbol',
+            "symbol",
             x.symbol
           )
           .eq(
-            'exchange',
+            "exchange",
             x.exchange
           )
           .maybeSingle();
 
 
-      if (!c) {
-        const r =
-          await admin
-            .from('companies')
+      if (findError) {
+        throw findError;
+      }
+
+
+      /*
+       * Add company identity when this
+       * company isn't cached yet.
+       */
+      if (!company) {
+        const createdCompany =
+          await req.db
+            .from("companies")
             .insert({
               company_name:
                 x.companyName,
@@ -620,169 +786,201 @@ app.post(
                 x.exchange,
 
               sector:
-                x.sector,
+                x.sector ||
+                null,
 
               industry:
-                x.industry
+                x.industry ||
+                null
             })
-            .select('id')
+            .select("id")
             .single();
 
-        if (r.error) {
-          throw r.error;
+
+        if (
+          createdCompany.error
+        ) {
+          throw createdCompany.error;
         }
 
-        c =
-          r.data;
+
+        company =
+          createdCompany.data;
       }
 
 
       const pid =
         await portfolioId(
+          req.db,
           req.user.id
         );
 
 
-      const payload = {
-        portfolio_id:
-          pid,
+      const snapshot = {
+        symbol:
+          x.symbol,
 
-        company_id:
-          c.id,
+        exchange:
+          x.exchange,
 
-        company_name_input:
-          x.companyName,
+        currentPrice:
+          x.currentPrice,
 
-        quantity:
-          x.quantity,
+        investedAmount:
+          x.investedAmount,
 
-        average_buy_price:
-          x.averageBuyPrice,
+        marketValue:
+          x.marketValue,
 
-        snapshot: {
-          bseCode:
-            x.bseCode || null,
+        pnl:
+          x.pnl,
 
-          currentPrice:
-            x.currentPrice,
+        pnlPct:
+          x.pnlPct,
 
-          investedAmount:
-            x.investedAmount,
+        beta:
+          x.beta,
 
-          marketValue:
-            x.marketValue,
+        volatility:
+          x.volatility,
 
-          pnl:
-            x.pnl,
+        maxDrawdown:
+          x.maxDrawdown,
 
-          pnlPct:
-            x.pnlPct,
+        oneYearReturn:
+          x.oneYearReturn,
 
-          beta:
-            x.beta,
+        cagr:
+          x.cagr,
 
-          volatility:
-            x.volatility,
+        dataStatus:
+          x.dataStatus,
 
-          maxDrawdown:
-            x.maxDrawdown,
+        source:
+          x.source,
 
-          oneYearReturn:
-            x.oneYearReturn,
+        sourceUrl:
+          x.sourceUrl,
 
-          cagr:
-            x.cagr,
-
-          dataStatus:
-            x.dataStatus,
-
-          source:
-            x.source
-        }
+        retrievedAt:
+          x.retrievedAt
       };
 
 
-      const r =
-        await admin
-          .from('holdings')
-          .insert(payload)
-          .select('id')
+      const createdHolding =
+        await req.db
+          .from("holdings")
+          .insert({
+            portfolio_id:
+              pid,
+
+            company_id:
+              company.id,
+
+            company_name_input:
+              x.companyName,
+
+            quantity:
+              x.quantity,
+
+            average_buy_price:
+              x.averageBuyPrice,
+
+            snapshot
+          })
+          .select("id")
           .single();
 
 
-      if (r.error) {
-        throw r.error;
+      if (
+        createdHolding.error
+      ) {
+        throw createdHolding.error;
       }
 
 
       await audit(
+        req.db,
         req.user.id,
-        'HOLDING_ADDED',
-        'holding',
-        r.data.id,
+        "HOLDING_ADDED",
+        "holding",
+        createdHolding.data.id,
         {
           symbol:
             x.symbol,
 
-          bseCode:
-            x.bseCode || null
+          exchange:
+            x.exchange
         }
       );
 
 
       res.json({
         ok: true,
+
         id:
-          r.data.id
+          createdHolding.data.id
       });
 
-    } catch (e) {
+    } catch (error) {
+      console.error(
+        "Holding save error:",
+        error
+      );
+
+
       res
         .status(500)
         .json({
           error:
-            e.message
+            error.message
         });
     }
   }
 );
 
 
-// Remove holding
+/*
+ * Remove holding.
+ */
 app.delete(
-  '/api/holdings/:id',
+  "/api/holdings/:id",
   auth,
   async (req, res) => {
     try {
       const pid =
         await portfolioId(
+          req.db,
           req.user.id
         );
 
 
-      const r =
-        await admin
-          .from('holdings')
+      const {
+        error
+      } =
+        await req.db
+          .from("holdings")
           .delete()
           .eq(
-            'id',
+            "id",
             req.params.id
           )
           .eq(
-            'portfolio_id',
+            "portfolio_id",
             pid
           );
 
 
-      if (r.error) {
-        throw r.error;
+      if (error) {
+        throw error;
       }
 
 
       await audit(
+        req.db,
         req.user.id,
-        'HOLDING_REMOVED',
-        'holding',
+        "HOLDING_REMOVED",
+        "holding",
         req.params.id
       );
 
@@ -791,33 +989,42 @@ app.delete(
         ok: true
       });
 
-    } catch (e) {
+    } catch (error) {
+      console.error(
+        "Delete error:",
+        error
+      );
+
+
       res
         .status(500)
         .json({
           error:
-            e.message
+            error.message
         });
     }
   }
 );
 
 
-// Gemini AI
+/*
+ * Growfolio AI.
+ */
 app.post(
-  '/api/ai',
+  "/api/ai",
   auth,
   async (req, res) => {
+    const key =
+      process.env
+        .GEMINI_API_KEY;
 
-    if (
-      !process.env
-        .GEMINI_API_KEY
-    ) {
+
+    if (!key) {
       return res
         .status(503)
         .json({
           error:
-            'Gemini is not configured'
+            "Gemini is not configured"
         });
     }
 
@@ -826,18 +1033,19 @@ app.post(
       const model =
         process.env
           .GEMINI_MODEL ||
-        'gemini-2.0-flash';
+        "gemini-2.0-flash";
 
 
       const response =
         await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${process.env.GEMINI_API_KEY}`,
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`,
           {
-            method: 'POST',
+            method:
+              "POST",
 
             headers: {
-              'content-type':
-                'application/json'
+              "content-type":
+                "application/json"
             },
 
             body:
@@ -845,12 +1053,13 @@ app.post(
                 systemInstruction: {
                   parts: [{
                     text:
-                      'You are Growfolio AI, an Indian equity portfolio research assistant. Use only supplied structured data for numerical financial claims. Never invent prices, ratios, returns, financial statements, news, or market statistics. Do not change deterministic calculations. If information is unavailable, say so. Distinguish historical observations from predictions. Do not guarantee future returns.'
+                      "You are Growfolio AI, an Indian equity portfolio research assistant. Use only supplied structured portfolio data for numerical financial claims. Never invent prices, ratios, returns, financial statements, news, beta, volatility, drawdown or P&L. Never change deterministic calculations supplied by Growfolio. If information is unavailable, explicitly state that it is unavailable. Distinguish historical observations from predictions. Do not guarantee future returns."
                   }]
                 },
 
                 contents: [{
-                  role: 'user',
+                  role:
+                    "user",
 
                   parts: [{
                     text:
@@ -864,46 +1073,74 @@ app.post(
         );
 
 
-      const p =
+      const result =
         await response.json();
 
 
+      if (!response.ok) {
+        throw new Error(
+          result.error
+            ?.message ||
+          "Gemini request failed"
+        );
+      }
+
+
+      const text =
+        result
+          .candidates?.[0]
+          ?.content
+          ?.parts
+          ?.map(
+            part =>
+              part.text
+          )
+          .filter(Boolean)
+          .join("\n")
+        ||
+        "AI analysis unavailable";
+
+
       await audit(
+        req.db,
         req.user.id,
-        'AI_ANALYSIS_REQUESTED'
+        "AI_ANALYSIS_REQUESTED"
       );
 
 
       res.json({
-        text:
-          p.candidates?.[0]
-            ?.content?.parts
-            ?.map(x => x.text)
-            .join('\n')
-          ||
-          'AI analysis unavailable'
+        text
       });
 
-    } catch (e) {
+    } catch (error) {
+      console.error(
+        "Gemini error:",
+        error
+      );
+
+
       res
         .status(502)
         .json({
           error:
-            e.message
+            error.message
         });
     }
   }
 );
 
 
-// Excel export
+/*
+ * Excel export.
+ */
 app.get(
-  '/api/export',
+  "/api/export",
   auth,
   async (req, res) => {
     try {
       const pid =
         await portfolioId(
+          req.db,
           req.user.id
         );
 
@@ -912,13 +1149,13 @@ app.get(
         data,
         error
       } =
-        await admin
-          .from('holdings')
+        await req.db
+          .from("holdings")
           .select(
-            '*,companies(*)'
+            "*,companies(*)"
           )
           .eq(
-            'portfolio_id',
+            "portfolio_id",
             pid
           );
 
@@ -928,117 +1165,224 @@ app.get(
       }
 
 
-      const wb =
+      const workbook =
         new ExcelJS.Workbook();
 
 
-      const ws =
-        wb.addWorksheet(
-          'Portfolio'
-        );
+      const sheet =
+        workbook
+          .addWorksheet(
+            "Portfolio"
+          );
 
 
-      ws.columns = [
-        'Company',
-        'Symbol',
-        'BSE Code',
-        'Quantity',
-        'Average Buy Price',
-        'Current Price',
-        'Invested Amount',
-        'Market Value',
-        'P&L',
-        'P&L %',
-        'Data Status'
-      ].map(x => ({
-        header: x,
-        key: x,
-        width: 20
-      }));
+      sheet.columns = [
+        {
+          header:
+            "Company",
+          key:
+            "company",
+          width:
+            28
+        },
+
+        {
+          header:
+            "Symbol",
+          key:
+            "symbol",
+          width:
+            16
+        },
+
+        {
+          header:
+            "Exchange",
+          key:
+            "exchange",
+          width:
+            12
+        },
+
+        {
+          header:
+            "Quantity",
+          key:
+            "quantity",
+          width:
+            12
+        },
+
+        {
+          header:
+            "Average Buy Price",
+          key:
+            "averageBuyPrice",
+          width:
+            20
+        },
+
+        {
+          header:
+            "Current Price",
+          key:
+            "currentPrice",
+          width:
+            18
+        },
+
+        {
+          header:
+            "Invested Amount",
+          key:
+            "investedAmount",
+          width:
+            20
+        },
+
+        {
+          header:
+            "Market Value",
+          key:
+            "marketValue",
+          width:
+            20
+        },
+
+        {
+          header:
+            "P&L",
+          key:
+            "pnl",
+          width:
+            18
+        },
+
+        {
+          header:
+            "P&L %",
+          key:
+            "pnlPct",
+          width:
+            14
+        },
+
+        {
+          header:
+            "Data Status",
+          key:
+            "dataStatus",
+          width:
+            18
+        }
+      ];
 
 
       for (
         const x of data || []
       ) {
-        const s =
+        const snapshot =
           x.snapshot || {};
 
 
-        ws.addRow({
-          Company:
+        sheet.addRow({
+          company:
             x.companies
               ?.company_name ||
             x.company_name_input,
 
-          Symbol:
+          symbol:
             x.companies
-              ?.symbol,
+              ?.symbol ||
+            snapshot.symbol,
 
-          'BSE Code':
-            s.bseCode || '',
+          exchange:
+            x.companies
+              ?.exchange ||
+            snapshot.exchange,
 
-          Quantity:
-            x.quantity,
+          quantity:
+            Number(
+              x.quantity
+            ),
 
-          'Average Buy Price':
-            x.average_buy_price,
+          averageBuyPrice:
+            Number(
+              x.average_buy_price
+            ),
 
-          'Current Price':
-            s.currentPrice,
+          currentPrice:
+            snapshot.currentPrice,
 
-          'Invested Amount':
-            s.investedAmount,
+          investedAmount:
+            snapshot.investedAmount,
 
-          'Market Value':
-            s.marketValue,
+          marketValue:
+            snapshot.marketValue,
 
-          'P&L':
-            s.pnl,
+          pnl:
+            snapshot.pnl,
 
-          'P&L %':
-            s.pnlPct,
+          pnlPct:
+            snapshot.pnlPct,
 
-          'Data Status':
-            s.dataStatus
+          dataStatus:
+            snapshot.dataStatus
         });
       }
 
 
+      sheet.getRow(1)
+        .font = {
+          bold: true
+        };
+
+
       res.setHeader(
-        'Content-Disposition',
+        "Content-Disposition",
         'attachment; filename="Growfolio_Portfolio.xlsx"'
       );
 
 
       res.setHeader(
-        'Content-Type',
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        "Content-Type",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
       );
 
 
-      await wb.xlsx.write(res);
+      await workbook.xlsx
+        .write(res);
+
 
       res.end();
 
-    } catch (e) {
+    } catch (error) {
+      console.error(
+        "Export error:",
+        error
+      );
+
+
       res
         .status(500)
         .json({
           error:
-            e.message
+            error.message
         });
     }
   }
 );
 
 
-// Root page
+/*
+ * Homepage.
+ */
 app.get(
-  '/',
+  "/",
   (req, res) => {
     res.sendFile(
       process.cwd() +
-      '/index.html'
+      "/index.html"
     );
   }
 );
@@ -1046,9 +1390,10 @@ app.get(
 
 app.listen(
   port,
-  '0.0.0.0',
-  () =>
+  "0.0.0.0",
+  () => {
     console.log(
       `Growfolio running on port ${port}`
-    )
+    );
+  }
 );
