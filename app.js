@@ -248,6 +248,9 @@ function loadPortfolio() {
       renderPortfolio();
     } catch (error) {
       toast(error.message);
+      const note = $("#dataNote"); // persistent, so a server/database problem is not missed
+      note.textContent = error.message;
+      note.classList.remove("hidden");
     } finally {
       loadPromise = null;
     }
@@ -682,7 +685,12 @@ async function confirmImport() {
     body: JSON.stringify({ fileName: importState.fileName, rowCount: total, validCount: todo.length, errorCount: total - added, importedCount: added }),
   }).catch(() => {});
   await loadPortfolio();
-  if (added === total) setTimeout(clearImport, 1800);
+  if (added === total) {
+    // everything imported: show the dashboard and run the AI analysis straight away
+    setTimeout(clearImport, 1800);
+    show("overview");
+    askAI();
+  }
 }
 
 function downloadErrorReport() {
