@@ -47,3 +47,15 @@ create policy "imports own" on public.excel_imports for select using(user_id=aut
 
 -- One holding per company per portfolio.
 create unique index if not exists holdings_one_per_company on public.holdings (portfolio_id, company_id) where company_id is not null;
+
+-- Table privileges. Row-level security still decides WHICH rows each user can touch; GRANT only lets the
+-- role reach the table at all. Without these, every request fails with: permission denied for table ... (42501)
+grant usage on schema public to anon, authenticated, service_role;
+
+grant select, insert, update, delete on public.portfolios, public.holdings to authenticated;
+grant select on public.profiles, public.companies, public.market_data_cache, public.historical_prices,
+  public.fundamentals_cache, public.news_cache, public.ai_analysis_cache, public.excel_imports, public.audit_logs to authenticated;
+
+-- The server (SUPABASE_SERVICE_ROLE_KEY) writes shared company data, imports and the append-only audit log.
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
