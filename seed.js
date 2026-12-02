@@ -1,85 +1,60 @@
-import { SEED } from "./seed.js";
+// Small open seed list of large Indian companies: company IDENTITY only (name, NSE symbol, sector,
+// industry). No prices or financial metrics live here. It makes resolution instant/offline for the
+// most common names; everything else is resolved through live search and then cached.
+// Corporate actions (renames, demergers) can make any static list stale, so live search is preferred
+// when available and entries here are used when it is not.
 
-// Pure company-name resolution. Never silently guesses: anything not clearly one company is "ambiguous".
-
-export const SYMBOL_RE = /^[A-Z0-9&-]{1,20}\.(NS|BO)$/;
-
-export const normName = (s) =>
-  String(s || "")
-    .toLowerCase()
-    .replace(/&/g, " and ")
-    .replace(/\b(limited|ltd|inc|corp|corporation|company|co|pvt|private|the)\b/g, " ")
-    .replace(/[^a-z0-9]+/g, "");
-
-const baseSymbol = (s) => String(s || "").toUpperCase().replace(/\.(NS|BO)$/, "");
-const isNse = (x) => x.exchange === "NSE" || /\.NS$/i.test(x.symbol || "");
-
-/** One representative per company (NSE preferred over BSE). */
-export function dedupeCompanies(items) {
-  const bySymbol = new Map();
-  for (const x of items || []) if (x?.symbol) bySymbol.set(x.symbol.toUpperCase(), x);
-  const byCompany = new Map();
-  for (const x of bySymbol.values()) {
-    const key = normName(x.companyName) || x.symbol;
-    const prev = byCompany.get(key);
-    if (!prev || (!isNse(prev) && isNse(x))) byCompany.set(key, x);
-  }
-  return [...byCompany.values()];
-}
-
-/**
- * @returns {{status:'resolved', company:object, via:string}
- *         | {status:'ambiguous', matches:object[]}
- *         | {status:'not_found', matches:[]}}
- */
-export function decide(query, items) {
-  const all = [...new Map((items || []).filter((x) => x?.symbol).map((x) => [x.symbol.toUpperCase(), x])).values()];
-  if (!all.length) return { status: "not_found", matches: [] };
-
-  const q = String(query || "").trim();
-  const qUp = q.toUpperCase();
-  const qn = normName(q);
-
-  // 1. an explicit exchange symbol such as RELIANCE.NS
-  if (/\.(NS|BO)$/.test(qUp)) {
-    const hit = all.find((x) => x.symbol.toUpperCase() === qUp);
-    if (hit) return { status: "resolved", company: hit, via: "exact symbol" };
-  }
-
-  // 2. typed ticker, e.g. TCS -> TCS.NS (NSE preferred)
-  const sym = baseSymbol(qUp);
-  const bySym = all.filter((x) => baseSymbol(x.symbol) === sym);
-  const nse = bySym.find(isNse);
-  if (nse) return { status: "resolved", company: nse, via: "exact symbol" };
-  if (bySym.length === 1) return { status: "resolved", company: bySym[0], via: "exact symbol" };
-
-  const companies = dedupeCompanies(all);
-
-  // 3. exact company name (same company on NSE and BSE collapses to the NSE listing)
-  const exact = companies.filter((x) => normName(x.companyName) === qn);
-  if (qn && exact.length === 1) return { status: "resolved", company: exact[0], via: "exact name" };
-  if (exact.length > 1) return { status: "ambiguous", matches: exact.slice(0, 6) };
-
-  // 4. exactly one company whose name starts with the query
-  const prefix = companies.filter((x) => qn.length >= 4 && normName(x.companyName).startsWith(qn));
-  if (prefix.length === 1) return { status: "resolved", company: prefix[0], via: "close match" };
-
-  return { status: "ambiguous", matches: companies.slice(0, 6) };
-}
-
-export const seedRef = (s) => ({ companyName: s.name, symbol: `${s.symbol}.NS`, exchange: "NSE", sector: s.sector, industry: s.industry });
-
-/** Offline lookup in the open seed list (identity only). Used alongside, and as a fallback for, live search. */
-export function seedLookup(query) {
-  const q = normName(query);
-  const up = String(query || "").trim().toUpperCase().replace(/\.(NS|BO)$/, "");
-  if (!q) return { exact: [], partial: [] };
-  const exact = [];
-  const partial = [];
-  for (const s of SEED) {
-    const names = [s.name, ...(s.aliases || [])].map(normName);
-    if (s.symbol === up || names.includes(q)) exact.push(s);
-    else if (q.length >= 3 && names.some((n) => n.startsWith(q))) partial.push(s);
-  }
-  return { exact, partial };
-}
+export const SEED = [
+  { symbol: "RELIANCE", name: "Reliance Industries Ltd", sector: "Energy", industry: "Oil & Gas Refining & Marketing", aliases: ["reliance", "ril"] },
+  { symbol: "TCS", name: "Tata Consultancy Services Ltd", sector: "Information Technology", industry: "IT Services", aliases: ["tata consultancy"] },
+  { symbol: "HDFCBANK", name: "HDFC Bank Ltd", sector: "Financial Services", industry: "Private Sector Bank", aliases: ["hdfc bank"] },
+  { symbol: "ICICIBANK", name: "ICICI Bank Ltd", sector: "Financial Services", industry: "Private Sector Bank" },
+  { symbol: "INFY", name: "Infosys Ltd", sector: "Information Technology", industry: "IT Services", aliases: ["infosys"] },
+  { symbol: "ITC", name: "ITC Ltd", sector: "Fast Moving Consumer Goods", industry: "Diversified FMCG" },
+  { symbol: "SBIN", name: "State Bank of India", sector: "Financial Services", industry: "Public Sector Bank", aliases: ["sbi"] },
+  { symbol: "BHARTIARTL", name: "Bharti Airtel Ltd", sector: "Telecommunication", industry: "Telecom Services", aliases: ["airtel"] },
+  { symbol: "LT", name: "Larsen & Toubro Ltd", sector: "Construction", industry: "Construction & Engineering", aliases: ["l&t", "larsen and toubro"] },
+  { symbol: "HINDUNILVR", name: "Hindustan Unilever Ltd", sector: "Fast Moving Consumer Goods", industry: "Household & Personal Products", aliases: ["hul"] },
+  { symbol: "KOTAKBANK", name: "Kotak Mahindra Bank Ltd", sector: "Financial Services", industry: "Private Sector Bank", aliases: ["kotak"] },
+  { symbol: "AXISBANK", name: "Axis Bank Ltd", sector: "Financial Services", industry: "Private Sector Bank" },
+  { symbol: "BAJFINANCE", name: "Bajaj Finance Ltd", sector: "Financial Services", industry: "Non-Banking Financial Company" },
+  { symbol: "BAJAJFINSV", name: "Bajaj Finserv Ltd", sector: "Financial Services", industry: "Financial Services" },
+  { symbol: "MARUTI", name: "Maruti Suzuki India Ltd", sector: "Automobile", industry: "Passenger Cars", aliases: ["maruti suzuki"] },
+  { symbol: "M&M", name: "Mahindra & Mahindra Ltd", sector: "Automobile", industry: "Passenger Cars & Utility Vehicles", aliases: ["mahindra", "m and m"] },
+  { symbol: "SUNPHARMA", name: "Sun Pharmaceutical Industries Ltd", sector: "Healthcare", industry: "Pharmaceuticals", aliases: ["sun pharma"] },
+  { symbol: "TITAN", name: "Titan Company Ltd", sector: "Consumer Durables", industry: "Jewellery & Watches" },
+  { symbol: "ULTRACEMCO", name: "UltraTech Cement Ltd", sector: "Construction Materials", industry: "Cement", aliases: ["ultratech"] },
+  { symbol: "NTPC", name: "NTPC Ltd", sector: "Power", industry: "Power Generation" },
+  { symbol: "POWERGRID", name: "Power Grid Corporation of India Ltd", sector: "Power", industry: "Power Transmission", aliases: ["power grid"] },
+  { symbol: "ONGC", name: "Oil & Natural Gas Corporation Ltd", sector: "Energy", industry: "Oil & Gas Exploration", aliases: ["oil and natural gas"] },
+  { symbol: "COALINDIA", name: "Coal India Ltd", sector: "Metals & Mining", industry: "Coal" },
+  { symbol: "TATASTEEL", name: "Tata Steel Ltd", sector: "Metals & Mining", industry: "Steel" },
+  { symbol: "JSWSTEEL", name: "JSW Steel Ltd", sector: "Metals & Mining", industry: "Steel" },
+  { symbol: "HINDALCO", name: "Hindalco Industries Ltd", sector: "Metals & Mining", industry: "Aluminium" },
+  { symbol: "WIPRO", name: "Wipro Ltd", sector: "Information Technology", industry: "IT Services" },
+  { symbol: "HCLTECH", name: "HCL Technologies Ltd", sector: "Information Technology", industry: "IT Services", aliases: ["hcl tech", "hcl"] },
+  { symbol: "TECHM", name: "Tech Mahindra Ltd", sector: "Information Technology", industry: "IT Services" },
+  { symbol: "ASIANPAINT", name: "Asian Paints Ltd", sector: "Consumer Durables", industry: "Paints" },
+  { symbol: "NESTLEIND", name: "Nestle India Ltd", sector: "Fast Moving Consumer Goods", industry: "Packaged Foods", aliases: ["nestle"] },
+  { symbol: "BRITANNIA", name: "Britannia Industries Ltd", sector: "Fast Moving Consumer Goods", industry: "Packaged Foods" },
+  { symbol: "TATACONSUM", name: "Tata Consumer Products Ltd", sector: "Fast Moving Consumer Goods", industry: "Packaged Foods" },
+  { symbol: "DRREDDY", name: "Dr. Reddy's Laboratories Ltd", sector: "Healthcare", industry: "Pharmaceuticals", aliases: ["dr reddys", "dr reddy"] },
+  { symbol: "CIPLA", name: "Cipla Ltd", sector: "Healthcare", industry: "Pharmaceuticals" },
+  { symbol: "APOLLOHOSP", name: "Apollo Hospitals Enterprise Ltd", sector: "Healthcare", industry: "Hospitals", aliases: ["apollo hospitals"] },
+  { symbol: "ADANIENT", name: "Adani Enterprises Ltd", sector: "Diversified", industry: "Trading & Distribution" },
+  { symbol: "ADANIPORTS", name: "Adani Ports and Special Economic Zone Ltd", sector: "Services", industry: "Ports", aliases: ["adani ports"] },
+  { symbol: "GRASIM", name: "Grasim Industries Ltd", sector: "Construction Materials", industry: "Diversified" },
+  { symbol: "EICHERMOT", name: "Eicher Motors Ltd", sector: "Automobile", industry: "Two Wheelers", aliases: ["royal enfield"] },
+  { symbol: "HEROMOTOCO", name: "Hero MotoCorp Ltd", sector: "Automobile", industry: "Two Wheelers", aliases: ["hero motocorp"] },
+  { symbol: "BAJAJ-AUTO", name: "Bajaj Auto Ltd", sector: "Automobile", industry: "Two Wheelers" },
+  { symbol: "INDUSINDBK", name: "IndusInd Bank Ltd", sector: "Financial Services", industry: "Private Sector Bank" },
+  { symbol: "HDFCLIFE", name: "HDFC Life Insurance Company Ltd", sector: "Financial Services", industry: "Life Insurance" },
+  { symbol: "SBILIFE", name: "SBI Life Insurance Company Ltd", sector: "Financial Services", industry: "Life Insurance" },
+  { symbol: "BEL", name: "Bharat Electronics Ltd", sector: "Capital Goods", industry: "Defence Electronics" },
+  { symbol: "TRENT", name: "Trent Ltd", sector: "Consumer Services", industry: "Retail" },
+  { symbol: "BPCL", name: "Bharat Petroleum Corporation Ltd", sector: "Energy", industry: "Oil & Gas Refining & Marketing" },
+  { symbol: "SHRIRAMFIN", name: "Shriram Finance Ltd", sector: "Financial Services", industry: "Non-Banking Financial Company" },
+  { symbol: "JIOFIN", name: "Jio Financial Services Ltd", sector: "Financial Services", industry: "Non-Banking Financial Company", aliases: ["jio financial"] },
+];
+// Intentionally omitted: companies with recent demergers/renames (e.g. Tata Motors, Zomato/Eternal)
+// are resolved by live search, with an explicit user choice if more than one security matches.
