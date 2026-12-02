@@ -211,6 +211,7 @@ async function resolveAndAnalyse(input) {
   } catch (e) {
     throw new HttpError(502, "The market data source is unavailable right now. Please try again shortly.");
   }
+  if (r.status === "not_found" && r.unavailable) throw new HttpError(502, "The market data source is unavailable right now, so the company could not be looked up. Please try again shortly.");
   if (r.status !== "resolved") return r;
   const analysis = await analyseCompany(r.company, market);
   return { status: "ready", company: r.company, analysis };
@@ -222,15 +223,20 @@ app.get("/api/config", (req, res) => {
   res.json({ supabaseUrl: supabaseUrl || "", supabaseAnonKey: supabaseAnonKey || "" });
 });
 
-app.get("/api/health", (req, res) => {
-  res.json({
-    ok: true,
-    time: new Date().toISOString(),
-    supabase: Boolean(publicSupabase),
-    serviceRole: Boolean(adminDb),
-    gemini: Boolean(process.env.GEMINI_API_KEY),
-  });
-});
+app.get("/api/health", wrap(async (req, res) => {
+  const out = { ok: true, time: new Date().toISOString(), supabase: Boolean(publicSupabase), serviceRole: Boolean(adminDb), gemini: Boolean(process.env.GEMINI_API_KEY) };
+  if (req.query.deep && adminDb) {
+    // Reports which tables the server cannot reach. Shows error codes only, never data or keys.
+    out.tables = {};
+    for (const t of ["profiles", "portfolios", "holdings", "companies", "audit_logs", "excel_imports"]) {
+      const { error } = await adminDb.from(t).select("*", { head: true, count: "exact" }).limit(1);
+      out.tables[t] = error ? `${error.code || "error"}: ${error.message}` : "ok";
+      if (error) out.ok = false;
+    }
+    if (!out.ok) out.hint = "42501 = missing GRANT. Run database_patch.sql (section 0). 42P01 = table missing. Run database.sql.";
+  }
+  res.json(out);
+}));
 
 app.get("/api/portfolio", auth, wrap(async (req, res) => {
   const pid = await portfolioId(req.db, req.user.id);
@@ -246,7 +252,9 @@ app.post("/api/resolve-batch", auth, heavyLimit, wrap(async (req, res) => {
     if (!companyName) return { status: "not_found", matches: [] };
     try {
       const r = await resolveCompany({ companyName }, market);
-      return r.status === "resolved" ? { status: "resolved", company: r.company } : { status: r.status, matches: r.matches || [] };
+      if (r.status === "resolved") return { status: "resolved", company: r.company };
+      if (r.unavailable) return { status: "error", error: "Market data source unavailable" };
+      return { status: r.status, matches: r.matches || [] };
     } catch {
       return { status: "error", error: "Market data source unavailable" };
     }
@@ -432,32 +440,42 @@ app.post("/api/ai", auth, aiLimit, wrap(async (req, res) => {
     })),
   };
 
-  const model = process.env.GEMINI_MODEL || "gemini-2.0-flash";
-  const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), 30_000);
-  let response, result;
+  // gemini-2.0-flash was shut down on 2026-06-01. Try the configured model first, then current ones.
+  const models = [...new Set([process.env.GEMINI_MODEL, "gemini-3.8-flash", "gemini-3.6-flash", "gemini-2.5-flash"].filter(Boolean))];
+  const payload = JSON.stringify({
+    systemInstruction: { parts: [{ text: AI_SYSTEM }] },
+    contents: [{ role: "user", parts: [{ text: `QUESTION:\n${question}\n\nPORTFOLIO_DATA_JSON:\n${JSON.stringify(data)}` }] }],
+    generationConfig: { temperature: 0.2, maxOutputTokens: 4096 },
+  });
+  let response;
+  let result;
   try {
-    response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-      method: "POST",
-      signal: ctl.signal,
-      headers: { "content-type": "application/json", "x-goog-api-key": key }, // key stays in a header, not the URL
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: AI_SYSTEM }] },
-        contents: [{ role: "user", parts: [{ text: `QUESTION:\n${question}\n\nPORTFOLIO_DATA_JSON:\n${JSON.stringify(data)}` }] }],
-        generationConfig: { temperature: 0.2, maxOutputTokens: 1200 },
-      }),
-    });
-    result = await response.json();
+    for (const model of models) {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 45_000);
+      try {
+        response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+          method: "POST",
+          signal: ctl.signal,
+          headers: { "content-type": "application/json", "x-goog-api-key": key }, // key stays in a header, not the URL
+          body: payload,
+        });
+        result = await response.json();
+      } finally {
+        clearTimeout(timer);
+      }
+      if (response.status !== 404) break; // 404 = this model name no longer exists: try the next one
+      console.warn(`Gemini model ${model} not found, trying next`);
+    }
   } catch (e) {
     await audit(req, "AI_ANALYSIS_REQUESTED", { resourceType: "portfolio", status: "FAILED", description: "Gemini request failed" });
     throw new HttpError(502, e.name === "AbortError" ? "Gemini took too long to respond" : "Gemini could not be reached");
-  } finally {
-    clearTimeout(timer);
   }
   if (!response.ok) {
     await audit(req, "AI_ANALYSIS_REQUESTED", { resourceType: "portfolio", status: "FAILED", description: "Gemini returned an error" });
     const rate = response.status === 429;
-    throw new HttpError(rate ? 429 : 502, rate ? "Gemini free-tier limit reached. Please try again later." : result?.error?.message || "Gemini request failed");
+    const keyBad = response.status === 400 && /api key/i.test(result?.error?.message || "");
+    throw new HttpError(rate ? 429 : 502, rate ? "Gemini free-tier limit reached. Please try again later." : keyBad ? "The Gemini API key is invalid. Check GEMINI_API_KEY on the server." : result?.error?.message || "Gemini request failed");
   }
   const text = result.candidates?.[0]?.content?.parts?.map((p) => p.text).filter(Boolean).join("\n") || "";
   await audit(req, "AI_ANALYSIS_REQUESTED", { resourceType: "portfolio", resourceId: pid, description: "AI analysis requested" });
@@ -512,6 +530,7 @@ app.use((err, req, res, next) => {
   if (err?.type === "entity.parse.failed") return res.status(400).json({ error: "Invalid JSON" });
   if (err instanceof HttpError) return res.status(err.status).json({ error: err.message, ...err.extra });
   console.error(`${req.method} ${req.path}:`, err?.message || err, err?.code || "");
+  if (err?.code === "42501") return res.status(500).json({ error: "Database permissions are missing. Run database_patch.sql (section 0) in the Supabase SQL Editor, then try again." });
   const detail = process.env.NODE_ENV === "production" ? undefined : err?.message;
   res.status(500).json({ error: "Something went wrong on the server. Please try again.", detail });
 });
