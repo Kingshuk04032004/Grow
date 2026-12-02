@@ -1593,3 +1593,5 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   .headButtons { flex-wrap: wrap; }
   .sectionHead { flex-direction: column; align-items: flex-start; }
 }
+
+#aiAnswer { white-space: pre-wrap; }
