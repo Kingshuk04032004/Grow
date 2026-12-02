@@ -5,7 +5,8 @@ import {
   investedAmount, marketValue, pnl, pnlPct, dailyReturns, volatility,
   oneYearReturn, cagr, maxDrawdown, betaFromPrices, portfolioTotals,
 } from "./finance.js";
-import { decide, SYMBOL_RE } from "./resolve.js";
+import { decide, SYMBOL_RE, seedLookup, seedRef } from "./resolve.js";
+import { SEED } from "./seed.js";
 
 export const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
 
@@ -31,15 +32,39 @@ export function validateHoldingInput(body) {
   return { ok: true, value: { companyName, quantity, averageBuyPrice, symbol } };
 }
 
-/** Company name (or an explicit symbol chosen by the user) -> resolved / ambiguous / not_found. */
+/**
+ * Company name (or an explicit symbol chosen by the user) -> resolved / ambiguous / not_found.
+ * Live search and the open seed list are combined, so detection still works when the free source is
+ * blocked or rate-limited. `unavailable: true` means "could not look it up", which is not "does not exist".
+ */
 export async function resolveCompany({ companyName, symbol }, market) {
   if (symbol) {
-    const found = await market.searchCompany(symbol);
-    const hit = found.find((c) => c.symbol.toUpperCase() === symbol.toUpperCase());
+    let found = [];
+    try {
+      found = await market.searchCompany(symbol);
+    } catch {
+      /* fall back to the seed list below */
+    }
+    let hit = found.find((c) => c.symbol.toUpperCase() === symbol.toUpperCase());
+    if (!hit && /\.NS$/i.test(symbol)) {
+      const s = SEED.find((x) => `${x.symbol}.NS` === symbol.toUpperCase());
+      if (s) hit = seedRef(s);
+    }
     return hit ? { status: "resolved", company: hit, via: "selected symbol" } : { status: "not_found", matches: [] };
   }
-  const candidates = await market.searchCompany(companyName);
-  return decide(companyName, candidates);
+  let live = [];
+  let liveFailed = false;
+  try {
+    live = await market.searchCompany(companyName);
+  } catch {
+    liveFailed = true;
+  }
+  const { exact, partial } = seedLookup(companyName);
+  // seed first, live last: for the same symbol the live record wins
+  let r = decide(companyName, [...[...exact, ...partial].map(seedRef), ...live]);
+  if (r.status !== "resolved" && exact.length === 1) r = { status: "resolved", company: seedRef(exact[0]), via: "seed list" };
+  if (r.status === "not_found" && liveFailed) return { ...r, unavailable: true };
+  return r;
 }
 
 /**
