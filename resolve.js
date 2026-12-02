@@ -1,3 +1,5 @@
+import { SEED } from "./seed.js";
+
 // Pure company-name resolution. Never silently guesses: anything not clearly one company is "ambiguous".
 
 export const SYMBOL_RE = /^[A-Z0-9&-]{1,20}\.(NS|BO)$/;
@@ -63,4 +65,21 @@ export function decide(query, items) {
   if (prefix.length === 1) return { status: "resolved", company: prefix[0], via: "close match" };
 
   return { status: "ambiguous", matches: companies.slice(0, 6) };
+}
+
+export const seedRef = (s) => ({ companyName: s.name, symbol: `${s.symbol}.NS`, exchange: "NSE", sector: s.sector, industry: s.industry });
+
+/** Offline lookup in the open seed list (identity only). Used alongside, and as a fallback for, live search. */
+export function seedLookup(query) {
+  const q = normName(query);
+  const up = String(query || "").trim().toUpperCase().replace(/\.(NS|BO)$/, "");
+  if (!q) return { exact: [], partial: [] };
+  const exact = [];
+  const partial = [];
+  for (const s of SEED) {
+    const names = [s.name, ...(s.aliases || [])].map(normName);
+    if (s.symbol === up || names.includes(q)) exact.push(s);
+    else if (q.length >= 3 && names.some((n) => n.startsWith(q))) partial.push(s);
+  }
+  return { exact, partial };
 }
